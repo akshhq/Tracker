@@ -1,8 +1,9 @@
 # Remaining work
 
-## Before real data
+## Release and device checks
 
-- [ ] Obtain explicit release authorization and exact Pages address. Verify all sibling projects on that origin are trusted. Back up the private profile. Follow DEPLOYMENT.md to configure Worker, D1, Google owner, Cron, VAPID, sync and Actions.
+- [x] Obtain release authorization and exact Pages address. Configure Worker, D1, Google owner, Cron, VAPID, sync and Actions variables.
+- [ ] Review trust in all sibling projects on the shared Pages origin and keep an encrypted offline copy of the private profile.
 - [ ] Enter the actual college timetable, free periods, exceptions, projects and deadlines. Verify plan results with the owner.
 - [ ] Verify Google redirects in installed Android and desktop browsers with third-party cookies blocked. Check API denial, logout and real subscription rotation. Test quiet hours, delayed and closed-PWA pushes, cross-device conflicts and PC-off completion using synthetic data first.
 - [ ] Measure live Cron CPU, provider delivery results and D1 usage on the Free plan. Check the first configured Windows logon and restore from an encrypted offline backup on the target laptop.

@@ -1,6 +1,6 @@
 # Deployment runbook
 
-No production action has been performed. Everything from account setup onward is for the later authorized phase. Use placeholders until the owner supplies the exact HTTPS application URL, including case and final slash, and selects a Worker origin. Do not infer these from the repository URL. A custom domain is optional.
+The initial production Worker, D1 migration, five-minute schedule and Pages variables are configured. For future releases confirm the approved HTTPS application URL, including case and final slash, and the Worker origin. Never recreate existing resources or regenerate credentials during a routine update.
 
 ## Costs and constraints
 
@@ -37,7 +37,7 @@ The last script bundles the example Worker with Wrangler dry-run, then runs Mini
 | TRACKER_TOKEN | Plaintext high-entropy sync credential on the laptop only. Server holds its digest. |
 | TRACKER_DIR, TRACKER_API | Local process environment. Use a separate production directory and the exact HTTPS origin. |
 
-## Later authorized setup
+## Provisioning and release
 
 1. Enable Pages with GitHub Actions as the source. Confirm the exact project path, HTTPS and any pre-existing custom domain in Settings. Ensure all projects sharing that origin are trusted. Prefer an isolated origin when available. Configure the two repository variables. Set the github-pages environment deployment branch to main and configure owner review if supported. No credentials are needed in the static app.
 2. In Cloudflare choose Free and a workers.dev origin. Copy wrangler.example.toml to wrangler.toml, update name, site URL, Worker origin and vars. Preserve DB binding, Cron and [rate-limit binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/). Choose an unused namespace ID. Use a scoped Cloudflare token or interactive Wrangler authorization for this account only. Never commit the config.
@@ -64,7 +64,9 @@ npx wrangler deploy --dry-run
 npx wrangler deploy
 ```
 
-7. Verify the API rejects unauthenticated requests and foreign Origins, check Cron installation, disable logging of callback queries or request bodies, and check the D1 settings row. Google callback state is one-use and browser-bound. The frontend sends bearer requests without cookies. CORS derives from SITE_URL's origin only. No wildcard is required.
+7. For initial deployment, Wrangler also supports a single `deploy --secrets-file` with a temporary, access-restricted JSON object of string values outside the checkout. Remove that file after use. Keep only the production callback registered after verifying the owner's signed Google identity. Verify the API rejects unauthenticated requests and foreign Origins, check Cron installation, disable logging of callback queries or request bodies, and check the D1 settings row. Google callback state is one-use and browser-bound. The frontend sends bearer requests without cookies. CORS derives from SITE_URL's origin only. No wildcard is required.
+
+   The companion identifies itself as TrackerCompanion/1.0. The default Python HTTP client received an edge rejection before reaching the Worker in production. Check that anonymous state reads return 401, disallowed origins return 403, and the companion can read state but cannot write settings. Pace large imports below the configured per-minute request budget. Keep the original queue and retry sync if interrupted.
 8. After approval, push reviewed files, inspect CI, then manually run **Publish approved Pages build** on main with input PUBLISH. The build checks test results and the static allowlist before uploading dist. A normal push only triggers CI. Check all assets, manifest ID/start/scope, icon URLs, deep hash links and service worker scope against the exact Pages pathname.
 9. Sign in with the owner, verify a different account is denied, enter the actual timetable, free periods and no-college dates, and validate the morning plan and time zone. Test in a browser with third-party cookies blocked. Check logout, expired session, offline reload, queued edits, cross-device conflicts and revocation. Use synthetic tasks for acceptance before importing real work.
 

@@ -71,4 +71,4 @@ Use the temporary credentials printed by history at http://127.0.0.1:8765/. Stop
 | npm run verify | Lint, types, tests, build and browser tests |
 | npm run worker:check | Wrangler dry run and local Miniflare with D1 and signed OIDC fixture |
 
-Offline installation and production login are build features. The default build uses reserved invalid hosts and a test subpath. Configure the real URL only during approved deployment. Live Android delivery, account setup, production limits and Linux verification remain open. See [TODO.md](TODO.md).
+Offline installation and production login are build features. The default build uses reserved invalid hosts and a test subpath. The release workflow uses the approved production URLs. See [TODO.md](TODO.md) for device checks and [DEPLOYMENT.md](DEPLOYMENT.md) for operations.

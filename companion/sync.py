@@ -49,7 +49,11 @@ def api(path, data=None):
     request = urllib.request.Request(
         base + path,
         None if data is None else json.dumps(data).encode(),
-        {"Content-Type": "application/json", "Authorization": "Bearer " + token},
+        {
+            "User-Agent": "TrackerCompanion/1.0",
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token,
+        },
     )
     with urllib.request.build_opener(NoRedirect()).open(
         request, timeout=25

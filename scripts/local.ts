@@ -37,8 +37,8 @@ if (!sql.prepare("SELECT * FROM settings").get()) {
     sleep: 1320,
   };
   sql.prepare("INSERT INTO settings VALUES(1,0,?)").run(JSON.stringify(s));
-  const date = dateAt(Date.now()),
-    now = midnight(date) + 10 * 3600000;
+  const now = Date.now(),
+    date = dateAt(now);
   const titles = [
     "Review graph algorithms",
     "Refine onboarding screens",
@@ -54,7 +54,7 @@ if (!sql.prepare("SELECT * FROM settings").get()) {
       ...blank(groups[[0, 1, 2, 3, 4, 0, 1, 3][i]]),
       title,
       estimate: [60, 75, 45, 25, 60, 45, 25, 15][i],
-      created: midnight(date),
+      created: i >= 6 ? now - (i - 5) * 3600000 : midnight(date),
       updated: now,
       rev: 1,
       mutation: crypto.randomUUID(),

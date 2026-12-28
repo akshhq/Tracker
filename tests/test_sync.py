@@ -7,7 +7,23 @@ from unittest.mock import patch
 from companion.__main__ import backup, restore
 from companion.history import analytics, dashboard
 from companion.register import LOGS, new_task, read, write
-from companion.sync import initial, journal, sync
+from companion.sync import api, initial, journal, sync
+
+
+class Transport(unittest.TestCase):
+    @patch.dict(
+        "os.environ",
+        TRACKER_API="https://api.example.invalid",
+        TRACKER_TOKEN="x" * 43,
+    )
+    @patch("urllib.request.build_opener")
+    def test_identifies_companion_to_edge(self, build):
+        opener = build.return_value
+        opener.open.return_value.__enter__.return_value.read.return_value = b"{}"
+        self.assertEqual(api("/state"), {})
+        request = opener.open.call_args.args[0]
+        self.assertEqual(request.get_header("User-agent"), "TrackerCompanion/1.0")
+        self.assertIsNone(request.get_header("Origin"))
 
 
 class Recovery(unittest.TestCase):
