@@ -6,6 +6,8 @@ Started with an empty main checkout. Created the React/TypeScript PWA, local fon
 
 The initial GitHub update runs verification on push. Pages publishing requires a separate manual release. The production site URL, API origin and account configuration remain unset.
 
+The initial [Linux verification run](https://github.com/akshhq/Tracker/actions/runs/52320729524) passed on GitHub Actions. On Windows the per-user Tracker Companion logon task was registered with limited privileges. A manual test through Task Scheduler returned 0 with the production profile unconfigured and created no production data. The next real sign-in and authenticated production sync still need verification.
+
 ## Verification on Windows
 
 | Check run | Result |
@@ -22,4 +24,4 @@ Review and test fixes included serializing browser writes across tabs, preservin
 
 ## Release boundary
 
-The local API uses a Node SQLite adapter. The Worker integration test uses workerd with emulated D1, a synthetic identity provider and no live push provider. Real URLs, credentials, device delivery, performance under actual Free limits, account-level policies, Windows autostart and Linux execution have not been verified. See [TODO.md](TODO.md) for the remaining acceptance checklist and [DEPLOYMENT.md](DEPLOYMENT.md) for procedures.
+The local API uses a Node SQLite adapter. The Worker integration test uses workerd with emulated D1, a synthetic identity provider and no live push provider. Real URLs, credentials, device delivery, performance under actual Free limits and account-level policies have not been verified. See [TODO.md](TODO.md) for the remaining acceptance checklist and [DEPLOYMENT.md](DEPLOYMENT.md) for procedures.
