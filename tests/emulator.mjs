@@ -1,0 +1,136 @@
+import { Miniflare, Response, convertV4MiniflareOptions } from "miniflare";
+import { generateKeyPair, exportJWK, SignJWT } from "jose";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import assert from "node:assert/strict";
+import { defaults } from "../worker/defaults.ts";
+const { privateKey, publicKey } = await generateKeyPair("RS256");
+const origin = "https://app.invalid",
+  api = "https://api.invalid";
+const challenge = (v) => createHash("sha256").update(v).digest("hex");
+const secret = crypto.randomUUID(),
+  verifier = secret + crypto.randomUUID();
+let nonce = "",
+  subject = "owner";
+const fake = async (req) => {
+  const url = new URL(req.url);
+  if (url.hostname === "oauth2.googleapis.com") {
+    const token = await new SignJWT({ nonce })
+      .setProtectedHeader({ alg: "RS256", kid: "test" })
+      .setSubject(subject)
+      .setAudience("client")
+      .setIssuer("https://accounts.google.com")
+      .setIssuedAt()
+      .setExpirationTime("5m")
+      .sign(privateKey);
+    return Response.json({ id_token: token });
+  }
+  if (url.hostname === "www.googleapis.com")
+    return Response.json({
+      keys: [
+        {
+          ...(await exportJWK(publicKey)),
+          kid: "test",
+          alg: "RS256",
+          use: "sig",
+        },
+      ],
+    });
+  throw Error("No network access");
+};
+const mf = new Miniflare(
+  convertV4MiniflareOptions({
+    modules: true,
+    scriptPath: "output/worker/index.js",
+    compatibilityDate: "2026-01-01",
+    host: "127.0.0.1",
+    d1Databases: ["DB"],
+    ratelimits: {
+      LIMIT: { namespace_id: "1001", simple: { limit: 60, period: 60 } },
+    },
+    bindings: {
+      API_ORIGIN: api,
+      SITE_URL: origin + "/planner/",
+      OWNER_SUB: "owner",
+      GOOGLE_ID: "client",
+      GOOGLE_SECRET: "fake",
+      SYNC_HASH: challenge(secret),
+      INITIAL_PROFILE: JSON.stringify(defaults()),
+    },
+    outboundService: fake,
+  }),
+);
+try {
+  const db = await mf.getD1Database("DB");
+  for (const sql of readFileSync("migrations/0001.sql", "utf8")
+    .trim()
+    .split(/;\r?\n/))
+    await db.prepare(sql).run();
+  const fetchLocal = (path, headers = {}, body) =>
+    mf.dispatchFetch(api + path, {
+      redirect: "manual",
+      method: body ? "POST" : "GET",
+      headers: {
+        ...headers,
+        ...(body && { "content-type": "application/json" }),
+      },
+      body: body && JSON.stringify(body),
+    });
+  async function signIn() {
+    const res = await fetchLocal("/login?challenge=" + challenge(verifier));
+    assert.equal(res.status, 303);
+    const cookie = res.headers.get("set-cookie").split(";")[0];
+    const params = new URL(res.headers.get("location")).searchParams;
+    nonce = params.get("nonce");
+    return fetchLocal("/callback?code=local&state=" + params.get("state"), {
+      cookie,
+    });
+  }
+  subject = "other";
+  assert.equal((await signIn()).status, 403);
+  subject = "owner";
+  const cb = await signIn();
+  assert.equal(cb.status, 303);
+  const ticket = cb.headers.get("location").split("#ticket=")[1];
+  const grant = await fetchLocal(
+    "/exchange",
+    { origin },
+    { ticket, key: verifier },
+  );
+  assert.equal(grant.status, 200);
+  assert.equal(
+    (await fetchLocal("/exchange", { origin }, { ticket, key: verifier }))
+      .status,
+    401,
+  );
+  const owner = {
+    origin,
+    Authorization: "Bearer " + (await grant.json()).token,
+  };
+  const sync = { Authorization: "Bearer " + secret };
+  const id = crypto.randomUUID();
+  const create = await fetchLocal("/task", owner, {
+    id,
+    rev: 0,
+    mutation: crypto.randomUUID(),
+    changes: { title: "Local emulation" },
+  });
+  assert.equal(create.status, 200);
+  const state = await fetchLocal("/state", sync);
+  assert.equal((await state.json()).tasks[0].title, "Local emulation");
+  const finish = await fetchLocal("/task", owner, {
+    id,
+    rev: 1,
+    mutation: crypto.randomUUID(),
+    changes: { status: "completed" },
+  });
+  assert.equal(finish.status, 200);
+  assert.equal((await fetchLocal("/ack", sync, { id, rev: 2 })).status, 200);
+  assert.equal((await fetchLocal("/logout", owner, {})).status, 200);
+  assert.equal((await fetchLocal("/state", owner)).status, 401);
+  console.log(
+    "Miniflare D1, signed OIDC fixture, owner rejection, replay, task lifecycle and revocation passed.",
+  );
+} finally {
+  await mf.dispose();
+}

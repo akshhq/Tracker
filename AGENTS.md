@@ -1,0 +1,10 @@
+# Tracker maintenance
+
+Start with PROGRESS.md and TODO.md. Work on the requested scope. Keep development loopback-only and synthetic. Treat a repository update and a production release as separate actions. Use live accounts and publish only within the owner's authorization. Never infer the Pages URL from the repository.
+
+- Node 24, npm lockfile, Python 3.12+ standard library. Run `npm ci`, `npx playwright install chromium`, `npm run verify` and `npm run worker:check` with Wrangler telemetry disabled. Run the last command locally with the example config only. Verify on Windows and check Linux CI. Use Prettier for TS/JS/CSS. Keep generated output, browser traces and local data out of Git.
+- Share pure, deterministic planning and timer logic in core. Use IST wall dates for day arithmetic, UTC milliseconds for instants, UUIDs and explicit revisions. Never redate overdue deadlines. Keep UI, Worker, Python and CSV contract changes synchronized. Add migration files in order and include tests for partial failures.
+- src is public. No owner profile, privileged keys, data files, inline handlers, analytics, unsafe HTML or direct helper fetches. Service worker cache is an exact list of static assets. Retain the exclusive Web Lock around browser state. Verify project subpaths with an offline reload.
+- worker is the sole production authority. Check every scope, validate with strict schemas, bind SQL parameters, enforce revision checks inside a batch. Keep development login in scripts/local.ts only. Never log tokens, URLs with sign-in codes, subscriptions or task bodies. Avoid changing auth or push algorithms without checking current official documentation.
+- companion is the sole archival authority. Keep paths outside the repository. Preserve journal, CSV equality checks, atomic replacement, conflict handling and the verify-before-ack invariant. Never automatically purge unacknowledged completions. No browser-accessible write endpoints.
+- Update progress with commands actually run, keep unfinished work in TODO.md, and record operational changes in DEPLOYMENT.md. Use synthetic screenshots only.
