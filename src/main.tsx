@@ -30,6 +30,7 @@ import {
   ArrowUpRight,
   Ellipsis,
   CircleCheck,
+  Sparkles,
   Inbox,
   CloudCheck,
   ArrowRight,
@@ -72,6 +73,7 @@ import {
 } from "./store";
 import { Editor, Modal } from "./Editor";
 import { Preferences } from "./Preferences";
+import { Ambitious } from "./Ambitious";
 
 const pages = {
   Today: Sun,
@@ -80,6 +82,7 @@ const pages = {
   Calendar: CalendarDays,
   "Focus timer": Timer,
   Notifications: Bell,
+  "Ambitious Planner": Sparkles,
   "Projects & groups": PanelsTopLeft,
   Settings: Settings2,
 };
@@ -597,7 +600,11 @@ function Workspace({ state }: { state: State }) {
               : b.created - a.created,
     );
   return (
-    <div className="shell">
+    <Ambitious
+      state={state}
+      active={p === "Ambitious Planner"}
+      back={() => go("Today")}
+    >
       {drawer && (
         <button
           className="shade"
@@ -607,7 +614,7 @@ function Workspace({ state }: { state: State }) {
       )}
       <aside className={drawer ? "visible" : ""}>
         <Brand />
-        <nav>{(Object.keys(pages) as Page[]).slice(0, 6).map(nav)}</nav>
+        <nav>{(Object.keys(pages) as Page[]).slice(0, 7).map(nav)}</nav>
         <div className="sideTitle">
           Groups
           <button
@@ -1085,16 +1092,16 @@ function Workspace({ state }: { state: State }) {
           </button>
         </Modal>
       )}
-    </div>
+    </Ambitious>
   );
 }
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("message", (e) => {
     if (
       e.source === navigator.serviceWorker.controller &&
-      e.data === "open-reminders"
+      (e.data === "open-reminders" || e.data === "open-planner")
     ) {
-      go("Notifications");
+      go(e.data === "open-planner" ? "Ambitious Planner" : "Notifications");
       sync();
     }
   });

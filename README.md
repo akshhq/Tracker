@@ -6,6 +6,27 @@ A single-owner scheduler for planning the day, tracking focus and keeping comple
 
 [Phone screenshot](docs/mobile.png) · [Architecture](ARCHITECTURE.md) · [CSV and Dot](CSV-SCHEMA.md) · [Deployment](DEPLOYMENT.md) · [Verification](PROGRESS.md)
 
+## Ambitious Planner
+
+Open **Ambitious Planner** in the sidebar. The name on the welcome screen is optional. Use **Tracker** in the top bar to return. **Tasks on** includes Tracker work in the plan and search. Change a date, time, title, note or checklist there, or check and reopen a task. Tracker retains its deadlines, recurrence, timers and archive rules. Use **Tasks off** to work on planner entries alone.
+
+| Screen | Tools |
+| --- | --- |
+| Today | Type multiple items or changes in a sentence, preview them, or use voice input in a supported browser. Track glasses of water, habits, workouts and focus. Browse the next two weeks. |
+| Week | List, hour grid, month, Later, drag and resize, search across sections, summary, multi-day events and repeating series with exceptions. |
+| Goals | Annual overview, reasons, target amounts, steps, months, habit links and progress. |
+| Habits | Choose weekdays, mark past dates, check streaks and review water history. |
+| Workout | Routines, custom exercises, weekly scheduling, muscle maps, set logging, rest timers, history and personal bests. |
+| Focus | Adjustable countdowns, linked items, pause, resume, chime, session log and totals. These sessions stay in the planner. Use Tracker's task timer for CSV time logs. |
+| Journal | Daily notes and moods, earlier entries and search. |
+| Settings | Name, clock, first weekday, units, targets, reminders, JSON backup and restore, calendar import and export, reset. |
+
+New entries sync privately as planner records. To make a separate task for automatic scheduling and CSV archival, open an item and choose **Copy to Tracker**, review the draft and save. Existing Tracker tasks already appear without copying. Planner backups exclude linked tasks. Calendar exports include visible dated work. Keep both files private.
+
+Press **Ctrl+K** inside the planner for quick entry, **1–7** for screens, **/** for search and **Ctrl+Z** for the visible Undo action. Speech recognition depends on the browser and may use its online speech service. Planner reminders require an open planner session and notification permission. Tracker task push works independently.
+
+To move data from the standalone planner, download its JSON backup and load it from planner Settings. Review the replacement prompt first. This replaces planner records across devices and leaves the task register intact. [Asset credits and licenses](public/planner-credits.txt).
+
 ## Run locally
 
 From the project root with Node 24, npm and Python 3.12 or newer on PATH, use PowerShell.

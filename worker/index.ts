@@ -3,6 +3,8 @@ import { Problem, login, authorize, exchange, hash, type Env } from "./auth";
 import { snapshot, mutate, acknowledge, configure } from "./repository";
 import { edit, preferences } from "./schema";
 import { notifications, cron } from "./push";
+import { planner } from "./planner";
+import { plannerLimit } from "../core/ambitious";
 export async function route(
   e: Env,
   path: string,
@@ -17,6 +19,7 @@ export async function route(
     (scope !== "sync" && ["/ack", "/synced"].includes(path))
   )
     throw new Problem("Forbidden", 403);
+  if (path === "/planner") return planner(db, r.method, data);
   if (path === "/state" && r.method === "GET") {
     const { tasks, settings, synced } = await snapshot(db);
     if (scope === "sync")
@@ -76,11 +79,13 @@ export async function route(
 }
 export async function parse(r: Request) {
   if (r.method !== "POST") return;
+  const limit =
+    new URL(r.url).pathname === "/planner" ? plannerLimit + 256 : 64000;
   if (
     r.headers.get("content-type") !== "application/json" ||
-    Number(r.headers.get("content-length") ?? Infinity) > 64000
+    Number(r.headers.get("content-length") ?? Infinity) > limit
   )
-    throw new Problem("Expected JSON up to 64 KB.", 413);
+    throw new Problem("Expected JSON within the request size limit.", 413);
   try {
     return await r.json();
   } catch {

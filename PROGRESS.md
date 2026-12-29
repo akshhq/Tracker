@@ -1,4 +1,10 @@
-# Progress · 29 December 2026
+# Progress · 30 December 2026
+
+## Ambitious Planner
+
+Integrated the supplied planner as a second Vite entry inside the locked Tracker workspace. Ported all eight screens, local assets, text and voice controls, dates, workouts, timers, reminders, backups and calendar tools. Added task projection, explicit task drafts, a private planner API, offline revisions, retries and conflict resolution. No owner profile, journal, real task or device state is included in the public build.
+
+On Windows in a clean release directory with Node 24, ran `npm ci`, `npx playwright install chromium`, Prettier, `npm run verify` and `npm run worker:check` with telemetry disabled and the example config. Passed 13 TypeScript, 10 Python and 8 Chromium tests plus Miniflare. Checked synthetic desktop and mobile views, two independent browser contexts, conflict recovery, backups, ICS deduplication, linked task completion and reopening, and an offline reload of the built planner under the configured project subpath. Listed the remote migrations separately before rollout.
 
 ## Reopening completed tasks
 

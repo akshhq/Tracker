@@ -20,7 +20,8 @@ self.addEventListener("activate", (event) =>
 self.addEventListener("fetch", (event) => {
   const r = event.request;
   if (r.method !== "GET" || r.headers.has("authorization")) return;
-  const url = r.url === scope ? scope + "index.html" : r.url;
+  const path = r.url.split("#", 1)[0];
+  const url = path === scope ? scope + "index.html" : path;
   if (!shell.has(url)) return;
   event.respondWith(
     caches.open(cacheName).then(async (c) => (await c.match(url)) || fetch(r)),
@@ -44,10 +45,11 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil(
     (async () => {
-      const url = scope + "#Notifications";
+      const planner = event.notification.data?.planner === true;
+      const url = scope + (planner ? "#Ambitious%20Planner" : "#Notifications");
       for (const client of await self.clients.matchAll({ type: "window" })) {
         if (client.url.startsWith(scope)) {
-          client.postMessage("open-reminders");
+          client.postMessage(planner ? "open-planner" : "open-reminders");
           return client.focus();
         }
       }

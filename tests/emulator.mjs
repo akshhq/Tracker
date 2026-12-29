@@ -75,7 +75,11 @@ const mf = new Miniflare(
 );
 try {
   const db = await mf.getD1Database("DB");
-  for (const sql of readFileSync("migrations/0001.sql", "utf8")
+  for (const sql of (
+    readFileSync("migrations/0001.sql", "utf8").trim() +
+    "\n" +
+    readFileSync("migrations/0002.sql", "utf8")
+  )
     .trim()
     .split(/;\r?\n/))
     await db.prepare(sql).run();
@@ -121,6 +125,14 @@ try {
     Authorization: "Bearer " + (await grant.json()).token,
   };
   const sync = { Authorization: "Bearer " + secret };
+  assert.equal((await fetchLocal("/planner", sync)).status, 403);
+  assert.equal((await fetchLocal("/planner", sync, {})).status, 403);
+  assert.deepEqual(await (await fetchLocal("/planner", owner)).json(), {
+    rev: 0,
+    mutation: null,
+    data: null,
+  });
+  assert.equal((await fetchLocal("/planner", owner, { data: {} })).status, 400);
   const id = crypto.randomUUID();
   const create = await fetchLocal("/task", owner, {
     id,

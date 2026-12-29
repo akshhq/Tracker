@@ -20,6 +20,15 @@ let alert = "",
   login = false;
 let publish = () => {};
 class Archived extends Error {}
+export class PlannerConflict extends Error {}
+export const plannerKey = "tracker:" + location.pathname + ":ambitious";
+export const plannerRequest = async (body?: unknown) => {
+  try {
+    return await request("/planner", body);
+  } finally {
+    if (login) publish();
+  }
+};
 const request = async (path: string, body?: unknown) => {
   const response = await fetch(base + path, {
     method: body ? "POST" : "GET",
@@ -37,6 +46,8 @@ const request = async (path: string, body?: unknown) => {
     login = true;
     throw Error("Sign in to sync.");
   }
+  if (path === "/planner" && response.status === 409)
+    throw new PlannerConflict();
   if (path === "/task" && response.status === 410)
     throw new Archived("Already archived. Restore a copy from Local history.");
   if (response.status >= 500 || response.status === 429)
@@ -46,6 +57,9 @@ const request = async (path: string, body?: unknown) => {
   return response.json();
 };
 export const signIn = async () => {
+  if (location.hash === "#Ambitious%20Planner")
+    sessionStorage.setItem("openPlanner", "1");
+  else sessionStorage.removeItem("openPlanner");
   if (location.hash === "#Notifications")
     sessionStorage.setItem("openInbox", "1");
   else sessionStorage.removeItem("openInbox");
@@ -200,6 +214,8 @@ export function discard() {
 }
 export function logout() {
   return enqueue(async () => {
+    if (JSON.parse(localStorage.getItem(plannerKey) || "null")?.pending)
+      throw Error("Sync Ambitious Planner before signing out.");
     if (current?.queue.length)
       throw Error("Resolve pending changes before signing out.");
     try {
@@ -217,6 +233,9 @@ export function logout() {
         login = true;
         await del("work", db);
         sessionStorage.removeItem("handoff");
+        localStorage.removeItem(plannerKey);
+        localStorage.removeItem(plannerKey + ".reminded");
+        sessionStorage.removeItem(plannerKey + ".typing");
       }
     }
   });
@@ -231,11 +250,14 @@ export function boot(update: () => void) {
     login = !dev;
     if (ticket) {
       const inbox = sessionStorage.getItem("openInbox") === "1";
+      const planner = sessionStorage.getItem("openPlanner") === "1";
+      sessionStorage.removeItem("openPlanner");
       sessionStorage.removeItem("openInbox");
       history.replaceState(
         null,
         "",
-        location.pathname + (inbox ? "#Notifications" : ""),
+        location.pathname +
+          (inbox ? "#Notifications" : planner ? "#Ambitious%20Planner" : ""),
       );
       const key = sessionStorage.getItem("handoff");
       sessionStorage.removeItem("handoff");

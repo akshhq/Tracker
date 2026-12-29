@@ -4,7 +4,9 @@ import type { D1Database } from "@cloudflare/workers-types";
 export function database(path = ":memory:") {
   const sql = new DatabaseSync(path);
   sql.exec(
-    "PRAGMA foreign_keys=ON;" + readFileSync("migrations/0001.sql", "utf8"),
+    "PRAGMA foreign_keys=ON;" +
+      readFileSync("migrations/0001.sql", "utf8") +
+      readFileSync("migrations/0002.sql", "utf8"),
   );
   function prepare(text: string) {
     const stmt = sql.prepare(text);

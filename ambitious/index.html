@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#05070b" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Ambitious Planner · Tracker</title>
+  </head>
+  <body>
+    <svg width="0" height="0" class="glass-defs" aria-hidden="true">
+      <defs id="defs"></defs>
+    </svg>
+    <div class="scene" aria-hidden="true">
+      <div class="photo" id="photo"></div>
+      <div class="sky" id="sky"><canvas width="1" height="1"></canvas></div>
+      <div class="shade"></div>
+      <div class="grain"></div>
+    </div>
+
+    <div class="app" id="app" hidden>
+      <nav class="rail glass lens" id="rail" aria-label="Menus"></nav>
+      <main class="main" id="main">
+        <div class="notice" id="notice" hidden></div>
+        <div class="view" id="view"></div>
+      </main>
+    </div>
+    <div class="welcome" id="welcome" hidden></div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <dialog class="sheet" id="sheet" aria-label="Details"></dialog>
+    <noscript><p>This planner needs JavaScript turned on to work.</p></noscript>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

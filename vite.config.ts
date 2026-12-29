@@ -29,13 +29,21 @@ export default defineConfig(({ mode, command, isPreview }) => {
   const base = url.pathname;
   return {
     base,
+    build: {
+      rolldownOptions: { input: ["index.html", "ambitious/index.html"] },
+    },
     define: { __API__: JSON.stringify(api) },
     plugins: [
       react(),
       {
         name: "tracker-shell",
         apply: "build",
-        transformIndexHtml(html) {
+        transformIndexHtml(html, ctx) {
+          if (ctx.path.endsWith("/ambitious/index.html"))
+            return html.replace(
+              "<head>",
+              `<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; img-src 'self' data:; connect-src 'none'">`,
+            );
           return html.replace(
             "<head>",
             "<head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'self' " +

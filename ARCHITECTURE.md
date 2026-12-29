@@ -43,6 +43,16 @@ JSON requests up to 64 KB, Content-Type application/json, HTTPS and no redirects
 
 **Future Dot interface** — proposed POST /v1/entries with {requestId,id,expectedRev,changes}. A separate device grant would allow task creation or explicit field patches only, with a narrow audience, expiry, revocation, per-grant rate limits, audit identifiers and persisted idempotency keys. No read-all, timer, archive or settings privileges. This endpoint is intentionally unregistered. Do not give Dot the PC credential.
 
+## Ambitious Planner
+
+The main application owns authentication, the Web Lock, task mutations and planner replication. A separate Vite entry isolates the supplied planner's layout and interaction code. It starts only from the mounted workspace. Its production document disallows network connections and inline scripts. Styles, fonts, photographs and diagrams ship with the static shell. User text is rendered as text and the SVG layers use DOM nodes.
+
+The owner-only `GET /planner` returns the current revision, last mutation and planner data. `POST /planner` validates the entire document and accepts a UUID mutation with the expected revision. One D1 batch conditionally replaces the document and checks its receipt. Exact retry is idempotent. An outdated revision returns 409. The companion cannot access either route. Task state, timers, reminders and CSV contracts are unchanged.
+
+The planner stores its offline copy and pending mutation under the Tracker project path. Each write is debounced. Reconciliation checks a sent mutation after a lost response, retains subsequent edits and offers downloads and an explicit choice on conflict. Open the planner to resume sync after a restart. It checks for changes when visible and on reconnect. Sign-out clears the local copy after pending changes have synced. The trusted-device and shared-origin assumptions also apply to journal and workout data.
+
+Active Tracker tasks are projected into this view at runtime. The projection is excluded from planner JSON. Only explicit edits to projected fields pass through the normal task queue. Planning times use IST. Planner-only repeats remain calendar occurrences rather than creating task rows for every future date.
+
 ## Authority, time and archive
 
 Before acknowledgement, an owner can send a revision-checked `reopen` action with empty changes for a completed task. The task keeps its ID, dates, checklist and closed sessions. Manual progress comes from the optional server-managed previousProgress value in the task JSON, defaulting to zero for legacy completions. The reopened occurrence is one-off because its successor already owns the series. A matching acknowledgement wins against a concurrent reopen only if it commits first.

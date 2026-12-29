@@ -106,6 +106,12 @@ Linux uses the same Python package, fcntl locking and standard library. Set dire
 
 Run backup before bulk edits, migrations and regularly thereafter. Copy ZIPs to encrypted offline storage. They contain all three CSVs and the SQLite journal, excluding credentials, profile and generated reports. Back those up separately. Stop the watcher, copy current files, test restore into a fresh initialized TRACKER_DIR with `python -m companion restore "<trusted backup.zip>"`, inspect archive, logs and queue, run report, and compare with the server before reconnecting. Restore validates CSV and journal and backs up the destination before per-file replacement. An interrupted restore must be repeated from the same intact ZIP. Never replace a newer verified archive with an older copy without reconciliation.
 
+## Ambitious Planner rollout
+
+Verify the owner and D1 binding, then list remote migrations. Apply the additive `0002.sql` before the Worker and manually publish Pages only after verifying the Worker. No credentials or companion changes are required. Verify anonymous and sync credential denial at `/planner`, then verify the signed-in view. Keep both Vite entries in the release and the offline allowlist. Close older Tracker tabs and reopen to activate an updated service worker.
+
+The validated planner document has a 1,800,000-byte limit. Planner-only history is stored in the private database and the browser's offline copy. It is outside the companion archive. Download a JSON backup from planner Settings before a large import, reset or rollback. When the top bar shows **Two versions**, download both copies before choosing the version to keep. To roll back, leave the additional table in place and preserve pending offline changes.
+
 ## Reopening completed tasks
 
 Back up the register and restart any running watcher and History server with the updated companion before deploying the Worker and publishing Pages. The JSON task body gains an optional previousProgress field. No D1 or CSV column change is required.

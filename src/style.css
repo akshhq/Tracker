@@ -138,6 +138,85 @@ header,
   display: grid;
   grid-template-columns: 242px minmax(0, 1fr);
 }
+.shell[hidden],
+.ambitious[hidden] {
+  display: none;
+}
+.ambitious {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: #060b0e;
+  color: white;
+}
+.ambitious iframe {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+}
+.plannerBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 14px;
+  background: #081316;
+  color: #f7fffc;
+  border-bottom: 1px solid #ffffff22;
+}
+.plannerBar button,
+.plannerWarning {
+  font-size: 13px;
+  color: inherit;
+  padding: 8px 10px;
+  min-height: 34px;
+  background: transparent;
+  border-radius: 8px;
+  gap: 6px;
+}
+.plannerBar button:hover,
+.plannerBar button[aria-pressed="true"] {
+  background: #12382d;
+  color: #96f5ce;
+}
+.plannerBar svg {
+  width: 16px;
+  height: 16px;
+}
+.plannerTitle {
+  font-weight: 650;
+  font-size: 14px;
+  border-left: 1px solid #ffffff44;
+  padding-left: 15px;
+}
+.plannerBar button[aria-pressed] {
+  margin-left: auto;
+}
+.plannerWarning {
+  background: #ffebc8;
+  color: #40270b;
+}
+.ambitious dialog {
+  color: var(--ink);
+}
+@media (max-width: 660px) {
+  .plannerTitle {
+    display: none;
+  }
+  .plannerBar {
+    padding: 3px;
+    gap: 1px;
+  }
+  .plannerBar button {
+    padding: 6px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .plannerBar svg {
+    width: 14px;
+  }
+}
 aside {
   background: var(--fog);
   border-right: 1px solid var(--line);
