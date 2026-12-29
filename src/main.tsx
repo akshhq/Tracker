@@ -12,6 +12,7 @@ import {
   Clock3,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Menu,
   Check,
   Flag,
@@ -63,6 +64,7 @@ import {
   signIn,
   control,
   change,
+  checkItem,
   sync,
   discard,
   saveSettings,
@@ -184,11 +186,72 @@ function App() {
     );
   return <Workspace state={current.state} />;
 }
+function Checklist({
+  task,
+  compact = false,
+}: {
+  task: Task;
+  compact?: boolean;
+}) {
+  const [expanded, expand] = useState(!compact);
+  const list = task.subtasks;
+  if (!list.length) return null;
+  const count = list.filter((item) => item.done).length;
+  const label = /^Block\s+\d+/i.test(task.title) ? "Topics" : "Checklist";
+  return (
+    <div className="checklist">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-label={
+          label +
+          " for " +
+          task.title +
+          ", " +
+          count +
+          " of " +
+          list.length +
+          " done"
+        }
+        onClick={() => expand(!expanded)}
+      >
+        <ChevronDown aria-hidden="true" />
+        {label}
+        <span>
+          {count} / {list.length}
+        </span>
+        <progress
+          aria-label={label + " completed"}
+          value={count}
+          max={list.length}
+        />
+      </button>
+      {expanded && (
+        <ul aria-label={label + " for " + task.title}>
+          {list.map((item, i) => (
+            <li key={i}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={item.done}
+                  disabled={done(task)}
+                  onChange={(e) => checkItem(task, i, e.currentTarget.checked)}
+                />
+                <span>{item.title}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 function Workspace({ state }: { state: State }) {
   const [now, tick] = useState(Date.now),
     [p, route] = useState(page),
     [drawer, open] = useState(false),
     [editor, edit] = useState<Task>(),
+    [finishing, confirmFinish] = useState<Task>(),
     [review, showReview] = useState(false);
   const [group, filter] = useState(""),
     [q, query] = useState(""),
@@ -208,6 +271,8 @@ function Workspace({ state }: { state: State }) {
   const { slots, warnings } = useMemo(() => plan(tasks, s, d), [tasks, s, d]);
   const next = slots.find((x) => x.end > minuteAt(now) && dateAt(now) === d);
   const live = active.find(running),
+    featured = live ?? next?.task,
+    upcoming = featured?.subtasks.find((item) => !item.done),
     target =
       live ?? active.find((x) => x.id === focus) ?? next?.task ?? active[0];
   const unique = [...new Set(slots.map((x) => x.task))];
@@ -298,90 +363,108 @@ function Workspace({ state }: { state: State }) {
       </span>
     );
   };
+  const finish = (t: Task) =>
+    t.subtasks.some((item) => !item.done)
+      ? confirmFinish(t)
+      : change(t, { status: "completed" });
   const row = (t: Task, x?: Slot, i = 0) => {
     const planner = p === "Planner",
       finished = done(t);
     return (
       <div
-        key={t.id + i}
-        className={"task " + (finished ? "finished" : "")}
-        draggable={planner}
-        onDragStart={(e) => e.dataTransfer.setData("text/plain", t.id)}
-        onDragOver={(e) => {
-          if (planner) e.preventDefault();
-        }}
-        onDrop={(e) => {
-          e.preventDefault();
-          const a = active.find(
-            (v) => v.id === e.dataTransfer.getData("text/plain"),
-          );
-          if (planner && x && a && a !== t)
-            change(a, { date: d, block: clock(x.start), locked: true });
-        }}
+        className={"entry" + (x ? " scheduled" : "")}
+        key={t.id + ":" + (x?.start ?? "task")}
       >
-        {x && (
-          <div className="time">
-            {clock(x.start)}
-            <small>{clock(x.end)}</small>
-          </div>
-        )}
-        <button
-          className={"complete " + hue(t.group)}
-          disabled={finished}
-          aria-label={"Complete " + t.title}
-          onClick={() => change(t, { status: "completed" })}
+        <div
+          className={"task " + (finished ? "finished" : "")}
+          draggable={planner}
+          onDragStart={(e) => e.dataTransfer.setData("text/plain", t.id)}
+          onDragOver={(e) => {
+            if (planner) e.preventDefault();
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            const a = active.find(
+              (v) => v.id === e.dataTransfer.getData("text/plain"),
+            );
+            if (planner && x && a && a !== t)
+              change(a, { date: d, block: clock(x.start), locked: true });
+          }}
         >
-          {finished && <Check />}
-        </button>
-        <button
-          className="taskName"
-          disabled={finished}
-          onClick={() => edit(t)}
-        >
-          <strong>
-            {t.title} {t.locked && <LockKeyhole />}
-          </strong>
-          <span className="meta">
-            {groupBadge(t)}
-            {t.priority === "high" || t.priority === "urgent" ? (
-              <Flag className={"priority " + t.priority} />
-            ) : null}
-            {!x && t.due && dueLabel(t)}
-            {(planner || !x) && (
-              <span>{x ? x.why : t.blocked ? "Blocked" : t.status}</span>
-            )}
-            {t.progress > 0 && !finished && <span>{t.progress}%</span>}
+          {x && (
+            <div className="time">
+              {clock(x.start)}
+              <small>{clock(x.end)}</small>
+            </div>
+          )}
+          <button
+            className={"complete " + hue(t.group)}
+            disabled={finished}
+            aria-label={"Complete " + t.title}
+            onClick={() => finish(t)}
+          >
+            {finished && <Check />}
+          </button>
+          <button
+            className="taskName"
+            disabled={finished}
+            onClick={() => edit(t)}
+          >
+            <strong>
+              {t.title} {t.locked && <LockKeyhole />}
+            </strong>
+            <span className="meta">
+              {groupBadge(t)}
+              {t.priority === "high" || t.priority === "urgent" ? (
+                <Flag className={"priority " + t.priority} />
+              ) : null}
+              {!x && t.due && dueLabel(t)}
+              {(planner || !x) && (
+                <span>{x ? x.why : t.blocked ? "Blocked" : t.status}</span>
+              )}
+              {t.progress > 0 && !finished && <span>{t.progress}%</span>}
+            </span>
+          </button>
+          <span className="length">
+            <Clock3 />
+            {duration(x ? x.end - x.start : t.estimate)}
           </span>
-        </button>
-        <span className="length">
-          <Clock3 />
-          {duration(x ? x.end - x.start : t.estimate)}
-        </span>
-        {planner ? (
-          <div className="orders">
-            <button
-              aria-label="Move earlier"
-              onClick={() => change(t, { rank: t.rank - 100 })}
-            >
-              <ArrowUp />
-            </button>
-            <button
-              aria-label="Move later"
-              onClick={() => change(t, { rank: t.rank + 100 })}
-            >
-              <ArrowDown />
-            </button>
-          </div>
-        ) : (
-          !finished && (
-            <button
-              className="more"
-              aria-label={"Edit " + t.title}
-              onClick={() => edit(t)}
-            >
-              <Ellipsis />
-            </button>
-          )
+          {planner ? (
+            <div className="orders">
+              <button
+                aria-label="Move earlier"
+                onClick={() => change(t, { rank: t.rank - 100 })}
+              >
+                <ArrowUp />
+              </button>
+              <button
+                aria-label="Move later"
+                onClick={() => change(t, { rank: t.rank + 100 })}
+              >
+                <ArrowDown />
+              </button>
+            </div>
+          ) : (
+            !finished && (
+              <button
+                className="more"
+                aria-label={"Edit " + t.title}
+                onClick={() => edit(t)}
+              >
+                <Ellipsis />
+              </button>
+            )
+          )}
+        </div>
+        {!!t.subtasks.length && (
+          <Checklist
+            task={t}
+            key={String(!!q && p === "All tasks")}
+            compact={
+              finished ||
+              (!!x && slots.findIndex((slot) => slot.task.id === t.id) !== i)
+            }
+          />
         )}
       </div>
     );
@@ -474,14 +557,23 @@ function Workspace({ state }: { state: State }) {
       (t) =>
         (!group || t.group === group) &&
         (!status || t.status === status) &&
-        [t.title, t.project, t.description, ...t.labels]
+        [
+          t.title,
+          t.project,
+          t.description,
+          ...t.labels,
+          ...t.subtasks.map((item) => item.title),
+        ]
           .join(" ")
           .toLowerCase()
           .includes(q.toLowerCase()),
     )
     .sort((a, b) =>
       sort === "Deadline"
-        ? deadline(a.due) - deadline(b.due)
+        ? deadline(a.due) - deadline(b.due) ||
+          a.rank - b.rank ||
+          a.created - b.created ||
+          a.title.localeCompare(b.title)
         : sort === "Priority"
           ? ["urgent", "high", "medium", "low"].indexOf(a.priority) -
             ["urgent", "high", "medium", "low"].indexOf(b.priority)
@@ -597,10 +689,10 @@ function Workspace({ state }: { state: State }) {
                 )}
               </div>
               <h2>
-                {live?.title ??
-                  next?.task.title ??
+                {featured?.title ??
                   (slots.length ? "Review your day" : "Your day is clear")}
               </h2>
+              {upcoming && <p className="upcoming">{upcoming.title}</p>}
               {live || next ? (
                 <div className="row">
                   {timerButton((live ?? next?.task)!)}
@@ -706,7 +798,7 @@ function Workspace({ state }: { state: State }) {
                 <Search />
                 <input
                   aria-label="Search tasks"
-                  placeholder="Search tasks"
+                  placeholder="Search tasks and topics"
                   value={q}
                   onChange={(e) => query(e.target.value)}
                 />
@@ -805,11 +897,12 @@ function Workspace({ state }: { state: State }) {
                 )}
                 <button onClick={() => edit(target)}>Edit progress</button>
                 <button onClick={() => log(true)}>Log time</button>
-                <button onClick={() => change(target, { status: "completed" })}>
+                <button onClick={() => finish(target)}>
                   <Check />
                   Complete
                 </button>
               </div>
+              <Checklist task={target} key={target.id} />
               {manual && (
                 <Modal title="Log time" close={() => log(false)}>
                   <form
@@ -911,6 +1004,34 @@ function Workspace({ state }: { state: State }) {
       </main>
       {editor && (
         <Editor task={editor} state={state} close={() => edit(undefined)} />
+      )}
+      {finishing && (
+        <Modal
+          title="Finish with unchecked items?"
+          close={() => confirmFinish(undefined)}
+        >
+          <p>
+            {finishing.title} has{" "}
+            {finishing.subtasks.filter((item) => !item.done).length} unchecked.
+            Completing it sends the whole task to your archive.
+          </p>
+          <div className="row wrap">
+            <button
+              className="primary"
+              onClick={() => confirmFinish(undefined)}
+            >
+              Keep working
+            </button>
+            <button
+              onClick={() => {
+                change(finishing, { status: "completed" });
+                confirmFinish(undefined);
+              }}
+            >
+              Complete anyway
+            </button>
+          </div>
+        </Modal>
       )}
       {review && (
         <Modal title="Daily review" close={() => showReview(false)}>

@@ -1,7 +1,75 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Settings, State } from "../core/model";
 import { clock, minutes, type Range } from "../core/plan";
-import { saveSettings, logout, dev, push } from "./store";
+import { saveSettings, logout, dev, push, subscription } from "./store";
+
+function SystemNotifications() {
+  const [status, setStatus] = useState("Checking this device…");
+  const [busy, setBusy] = useState(false);
+  async function check() {
+    if (
+      !("Notification" in window) ||
+      !("serviceWorker" in navigator) ||
+      !("PushManager" in window)
+    ) {
+      setStatus("Unavailable in this browser");
+      return;
+    }
+    try {
+      const permission = Notification.permission;
+      setStatus(
+        permission === "denied"
+          ? "Blocked in browser settings"
+          : permission === "granted" && (await subscription())
+            ? "Subscribed on this device"
+            : "Off on this device",
+      );
+    } catch {
+      setStatus("Unable to check this device");
+    }
+  }
+  useEffect(() => {
+    void check();
+    window.addEventListener("focus", check);
+    return () => window.removeEventListener("focus", check);
+  }, []);
+  async function run(op: Parameters<typeof push>[0]) {
+    setBusy(true);
+    try {
+      await push(op);
+      await check();
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="systemAlerts">
+      <h3>System notifications</h3>
+      <strong aria-live="polite">{status}</strong>
+      <p>
+        Get reminders while using other apps. Allow notifications in your
+        browser and on your device. Focus modes can hide banners. Task details
+        stay inside Tracker.
+      </p>
+      <div className="row wrap">
+        <button
+          type="button"
+          className="outline"
+          disabled={busy}
+          onClick={() => run("enable")}
+        >
+          Enable push
+        </button>
+        <button type="button" disabled={busy} onClick={() => run("disable")}>
+          Unsubscribe
+        </button>
+        <button type="button" disabled={busy} onClick={() => run("test")}>
+          Test notification
+        </button>
+      </div>
+    </div>
+  );
+}
 
 const rangeText = (a: Range[]) =>
   a.map(([x, y]) => clock(x) + "-" + clock(y)).join(", ");
@@ -339,21 +407,7 @@ export function Preferences({
               {number("Check in after", "checkAfter", 5, 240)}
               {number("Snooze", "snooze", 5, 240)}
             </div>
-            <div className="row wrap">
-              <button
-                type="button"
-                className="outline"
-                onClick={() => push("enable")}
-              >
-                Enable push
-              </button>
-              <button type="button" onClick={() => push("disable")}>
-                Unsubscribe
-              </button>
-              <button type="button" onClick={() => push("test")}>
-                Test notification
-              </button>
-            </div>
+            <SystemNotifications />
           </section>
           <section>
             <h2>Sync</h2>

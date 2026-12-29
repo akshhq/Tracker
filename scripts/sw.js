@@ -34,6 +34,8 @@ self.addEventListener("push", (event) => {
       icon: scope + "icon-192.png",
       tag,
       renotify: false,
+      // Ask the OS to keep the reminder visible even when Tracker is hidden.
+      requireInteraction: true,
       actions: [{ action: "open", title: "View reminders" }],
     }),
   );

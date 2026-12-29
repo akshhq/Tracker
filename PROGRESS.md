@@ -1,5 +1,11 @@
 # Progress · 29 December 2026
 
+## Inline checklists and system reminders
+
+Show topics beneath their parent tasks in the task list, plan and timer. Search includes checklist titles. Repeated slots share a single checklist and expand on demand. Saved topics, manual progress and task identities are unchanged. Online and offline edits use the existing revision queue. A confirmation guards against archiving a task with unchecked items.
+
+Desktop push returned HTTP 201 after the Worker fix. The updated service worker requests persistent system notifications where supported, preserves private lock-screen text and restores the inbox after sign-in. The browser test injects a synthetic push into the installed worker and intercepts the system notification call. This checks notification content and options independently of actual OS display.
+
 ## Production rollout
 
 The [Linux verification](https://github.com/akshhq/Tracker/actions/runs/52412369178) and [manual Pages release](https://github.com/akshhq/Tracker/actions/runs/52412455142) passed for 239961f. Verified HTTP 200 for all static files, the manifest scope, a real owner sign-in, the dashboard and the companion heartbeat. Checked the private CSV against the API and the new backup, confirmed an empty queue, generated an analytics report and started Windows logon sync. The loopback history server returned 401 without authentication and 200 for its session owner.
@@ -25,7 +31,7 @@ The initial [Linux verification run](https://github.com/akshhq/Tracker/actions/r
 | npm run verify | Passed with ESLint, strict TypeScript, both test suites, production build, static allowlist and Playwright |
 | TypeScript tests | 10 passed. IST boundaries, exact deadlines, windows, balance, blocked tasks, carry, recurrence, race and replay, time conflicts, scopes, quiet hours and encrypted push retry with fake transport |
 | Python unittest | 8 passed. Companion identification, CSV round trip and invalid lines, interrupted writes, response and acknowledgement loss, new offline edits, revision conflict, backup and restore, authenticated loopback history |
-| Playwright Chromium | 5 passed. Desktop and 390px screenshots, task dialog focus and Escape, create and edit, exclusive tab, timer recovery, offline completion, responsive navigation, permission denied, Today axe checks, offline subpath shell and companion round trip |
+| Playwright Chromium | 6 passed. Desktop and mobile screenshots, task dialog focus and Escape, create and edit, exclusive tab, timer recovery, offline completion, topic search and offline checklist sync, responsive navigation, denied permission, synthetic background push, Today axe checks, offline subpath shell and companion round trip |
 | npm run worker:check | Passed. Example config dry run and bundled Worker in local Miniflare D1. Locally signed OIDC fixture tested allowed and denied identities, ticket reuse rejection, sync read, terminal acknowledgement and session revocation |
 | Python Ruff format and check | Passed on companion and tests with the local verification tool |
 | Production audit | Test path /test-path/ and reserved invalid API origin. Approximately 84 KB gzip JS. Static allowlist passed. No sensitive file types or known secret/profile markers found in candidate Git files. This is a targeted scan. |

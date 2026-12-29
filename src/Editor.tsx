@@ -49,6 +49,12 @@ export function Editor({
       </option>
     ));
   const save = (finish = false) => {
+    if (
+      (finish || t.status === "completed") &&
+      t.subtasks.some((item) => !item.done) &&
+      !confirm("Complete and archive this task with unchecked items?")
+    )
+      return;
     const {
       title,
       description,

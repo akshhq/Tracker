@@ -116,9 +116,108 @@ test("install subpath shell, login gate, offline cache and scope", async ({
   expect(
     data.urls.every((x) => x.startsWith(data.scope) && !x.endsWith("state")),
   ).toBeTruthy();
+  const other = await context.newPage();
+  await other.bringToFront();
+  // Exercise the installed service worker with a synthetic background push.
+  // Intercept the OS boundary so tests never display a real notification.
+  const shown = await context.serviceWorkers()[0].evaluate(async () => {
+    const reg = (
+      globalThis as unknown as { registration: ServiceWorkerRegistration }
+    ).registration;
+    const show = reg.showNotification;
+    let displayed: unknown;
+    let pending: Promise<unknown> | undefined;
+    reg.showNotification = async (title, options) => {
+      displayed = [
+        title,
+        options?.body,
+        options?.tag,
+        options?.requireInteraction,
+      ];
+    };
+    try {
+      self.dispatchEvent(
+        Object.assign(new Event("push"), {
+          data: { json: () => ({ tag: "sample", title: "Private task" }) },
+          waitUntil: (promise: Promise<unknown>) => {
+            pending = promise;
+          },
+        }),
+      );
+      await pending;
+      return displayed;
+    } finally {
+      reg.showNotification = show;
+    }
+  });
+  expect(shown).toEqual(["Tracker", "You have a reminder", "sample", true]);
+  await other.close();
   await context.setOffline(true);
   await page.reload();
   await expect(login).toBeVisible();
+});
+test("topics are visible, searchable and synced without closing the block", async ({
+  page,
+  context,
+  request,
+}) => {
+  const title = "Block 01 · Sample workshop";
+  const topics = [
+    "First exercise",
+    "Explore edge cases",
+    "Write a summary with a very long title to check line wrapping on small phones",
+  ];
+  const res = await request.post("http://127.0.0.1:8788/task", {
+    headers: { Origin: "http://127.0.0.1:5181" },
+    data: {
+      id: crypto.randomUUID(),
+      rev: 0,
+      mutation: crypto.randomUUID(),
+      changes: {
+        title,
+        group: "Study",
+        rank: -5000,
+        estimate: 145,
+        subtasks: topics.map((title) => ({ title, done: false })),
+      },
+    },
+  });
+  expect(res.status()).toBe(200);
+  await page.goto("/#All%20tasks");
+  const check = (i: number) =>
+    page.getByRole("checkbox", { name: topics[i], exact: true });
+  await expect(check(0)).toBeVisible();
+  await page.getByLabel("Search tasks").fill("edge cases");
+  await expect(check(2)).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(
+    await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+  ).toBeTruthy();
+  await page.screenshot({ path: "output/playwright/inline.png" });
+  await context.setOffline(true);
+  await check(0).click();
+  await check(1).click();
+  await expect(check(0)).toBeChecked();
+  await expect(check(1)).toBeChecked();
+  await expect(
+    page.getByRole("progressbar", { name: "Topics completed" }),
+  ).toHaveAttribute("value", "2");
+  await context.setOffline(false);
+  await expect(page.getByText("Local workspace")).toBeVisible();
+  await page.reload();
+  await expect(check(0)).toBeChecked();
+  await expect(check(1)).toBeChecked();
+  await expect(check(2)).not.toBeChecked();
+  await page.getByRole("button", { name: "Complete " + title }).click();
+  await page.getByRole("button", { name: "Keep working" }).click();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole("button", { name: "Focus timer" }).click();
+  await page.getByLabel("Task to focus").selectOption({ label: title });
+  await expect(check(1)).toBeChecked();
+  await page.getByRole("button", { name: "Planner", exact: true }).click();
+  await page.getByRole("button", { name: "Next day" }).click();
+  await expect(check(2).first()).toBeVisible();
+  await page.screenshot({ path: "output/playwright/planner-topics.png" });
 });
 test("CSV to API to browser, revision conflict, finish and archive", async ({
   page,

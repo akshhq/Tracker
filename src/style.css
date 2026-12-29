@@ -324,6 +324,13 @@ main {
 .hero button:not(.primary) {
   color: #205c4e;
 }
+.hero .upcoming {
+  color: #265449;
+  max-width: min(62%, 60ch);
+  margin: -11px 0 19px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
 .hero svg {
   width: 16px;
 }
@@ -344,8 +351,83 @@ main {
 .heading svg {
   width: 16px;
 }
-.task {
+.entry {
   border-bottom: 1px solid var(--line);
+}
+.entry:has(.checklist) .task {
+  padding-bottom: 4px;
+  min-height: 0;
+}
+.checklist {
+  margin: 0 0 16px 36px;
+  text-align: left;
+  max-width: 70ch;
+}
+.scheduled .checklist {
+  margin-left: 104px;
+}
+.timer .checklist {
+  margin: 28px auto 0;
+}
+.checklist > button {
+  color: var(--green);
+  font-size: 13px;
+  padding: 8px 6px 8px 0;
+  gap: 7px;
+}
+.checklist svg {
+  width: 15px;
+  height: 15px;
+}
+.checklist [aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+.checklist progress {
+  width: 68px;
+  height: 5px;
+  accent-color: var(--green);
+  border: none;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #e3ece8;
+}
+.checklist progress::-webkit-progress-bar {
+  background: #e3ece8;
+}
+.checklist progress::-webkit-progress-value {
+  background: var(--green);
+}
+.checklist ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.checklist label {
+  display: flex;
+  align-items: baseline;
+  padding: 7px 4px 7px 0;
+  margin: 0;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.checklist input[type="checkbox"] {
+  flex: none;
+  margin: 0;
+  align-self: flex-start;
+  margin-top: 2px;
+}
+.checklist input:checked + span {
+  color: var(--soft);
+  text-decoration: line-through;
+}
+.checklist label:hover {
+  color: var(--green);
+}
+.task {
   min-height: 88px;
   gap: 16px;
   padding: 14px 0;
@@ -636,6 +718,18 @@ details label,
 .preferences {
   max-width: 760px;
 }
+.systemAlerts {
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.systemAlerts h3 {
+  margin: 0 0 8px;
+}
+.systemAlerts strong {
+  color: var(--green);
+  font-size: 14px;
+}
 .preferences input:not([type="checkbox"]),
 dialog .row input:not([type="checkbox"]) {
   width: 100%;
@@ -659,6 +753,12 @@ footer {
   }
   .task {
     gap: 10px;
+  }
+  .entry .checklist {
+    margin-left: 30px;
+  }
+  .scheduled .checklist {
+    margin-left: 92px;
   }
   .columns {
     grid-template-columns: minmax(0, 1fr) 250px;
@@ -739,6 +839,18 @@ footer {
     max-width: 80%;
     font-size: 23px;
     margin: 12px 0 19px;
+  }
+  .hero .upcoming {
+    max-width: 90%;
+    font-size: 14px;
+    background: #e5f3eddd;
+    width: fit-content;
+  }
+  .entry .checklist {
+    margin-left: 29px;
+  }
+  .checklist label {
+    padding-block: 10px;
   }
   .hero .row button:not(.primary) {
     background: #e5f3ede8;

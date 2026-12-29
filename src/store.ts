@@ -43,6 +43,9 @@ const request = async (path: string, body?: unknown) => {
   return response.json();
 };
 export const signIn = async () => {
+  if (location.hash === "#Notifications")
+    sessionStorage.setItem("openInbox", "1");
+  else sessionStorage.removeItem("openInbox");
   const key = crypto.randomUUID() + crypto.randomUUID();
   sessionStorage.setItem("handoff", key);
   const digest = await crypto.subtle.digest(
@@ -93,25 +96,49 @@ export const control = (path: string, body: unknown) =>
   });
 export const saveSettings = (settings: Settings) =>
   control("/settings", settings);
+export function checkItem(task: Task, index: number, checked: boolean) {
+  return change(task, (latest) => {
+    // A previous checkbox write can still be queued when the next one is tapped.
+    if (
+      latest.subtasks.length !== task.subtasks.length ||
+      latest.subtasks.some(
+        (item, i) => item.title !== task.subtasks[i].title,
+      ) ||
+      latest.subtasks[index]?.done !== task.subtasks[index]?.done
+    )
+      throw Error("Checklist changed. Review it and try again.");
+    return {
+      subtasks: latest.subtasks.map((item, i) =>
+        i === index ? { ...item, done: checked } : item,
+      ),
+    };
+  });
+}
 export function change(
   t: Task,
-  changes: Partial<Task>,
+  changes: Partial<Task> | ((latest: Task) => Partial<Task>),
   action?: Edit["action"],
   minutes?: number,
   at = Date.now(),
 ) {
   return enqueue(async () => {
     if (!current) throw Error("Sign in first.");
+    const before = current.state.tasks.find((x) => x.id === t.id);
+    let rev = t.rev;
+    if (typeof changes === "function") {
+      if (!before) throw Error("Task is no longer available.");
+      rev = before.rev;
+      changes = changes(before);
+    }
     const e: Edit = {
       id: t.id,
-      rev: t.rev,
+      rev,
       mutation: crypto.randomUUID(),
       changes,
       action,
       minutes,
       at,
     };
-    const before = current.state.tasks.find((x) => x.id === t.id);
     if ((before?.rev ?? 0) !== e.rev)
       throw Error("Task changed. Open it again.");
     const task = applyEdit(
@@ -185,7 +212,13 @@ export function boot(update: () => void) {
     const ticket = params.get("ticket");
     login = !dev;
     if (ticket) {
-      history.replaceState(null, "", location.pathname);
+      const inbox = sessionStorage.getItem("openInbox") === "1";
+      sessionStorage.removeItem("openInbox");
+      history.replaceState(
+        null,
+        "",
+        location.pathname + (inbox ? "#Notifications" : ""),
+      );
       const key = sessionStorage.getItem("handoff");
       sessionStorage.removeItem("handoff");
       const result = await request("/exchange", { ticket, key });
@@ -223,7 +256,7 @@ export function boot(update: () => void) {
       sync();
   }, 60000);
 }
-async function subscription() {
+export async function subscription() {
   if (!("serviceWorker" in navigator) || !("PushManager" in window))
     return null;
   return (
