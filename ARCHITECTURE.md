@@ -45,6 +45,10 @@ JSON requests up to 64 KB, Content-Type application/json, HTTPS and no redirects
 
 ## Authority, time and archive
 
+Before acknowledgement, an owner can send a revision-checked `reopen` action with empty changes for a completed task. The task keeps its ID, dates, checklist and closed sessions. Manual progress comes from the optional server-managed previousProgress value in the task JSON, defaulting to zero for legacy completions. The reopened occurrence is one-off because its successor already owns the series. A matching acknowledgement wins against a concurrent reopen only if it commits first.
+
+The companion journal tracks provisional archive entries by ID, revision and mutation. A higher server revision may supersede such a copy during interrupted acknowledgement. Closed logs remain keyed by session. After acknowledgement the cloud no longer holds the task. An explicit local reopen command can stage a separate task using the archived planning fields. No history write API is exposed.
+
 The D1 task row stores the validated CSV fields plus closed and open sessions. Each session contains a UUID, start, nullable end and manual flag. The active and running columns support lifecycle checks and a partial unique index. A snapshot reads tasks, config and global version in a D1 batch. Writers guard that version inside a transactional batch with a uniqueness assertion, then increment it. A racing writer rolls back. The last mutation can replay without a second write. An older replay after a later revision is a conflict. Completion ends the timer, removes reminder rows and creates any recurrence in the same transaction. A session display uses end or current time minus start. Manual intervals are checked against cloud-retained sessions. Archived intervals cannot be checked from the phone.
 
 ```text

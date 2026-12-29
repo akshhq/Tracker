@@ -19,6 +19,7 @@ let alert = "",
   offline = false,
   login = false;
 let publish = () => {};
+class Archived extends Error {}
 const request = async (path: string, body?: unknown) => {
   const response = await fetch(base + path, {
     method: body ? "POST" : "GET",
@@ -36,6 +37,8 @@ const request = async (path: string, body?: unknown) => {
     login = true;
     throw Error("Sign in to sync.");
   }
+  if (path === "/task" && response.status === 410)
+    throw new Archived("Already archived. Restore a copy from Local history.");
   if (response.status >= 500 || response.status === 429)
     throw new TypeError("Retry later");
   if (!response.ok)
@@ -80,7 +83,22 @@ async function refresh() {
   }
   while (current?.queue.length) {
     const edit = current.queue[0];
-    await request("/task", edit);
+    try {
+      await request("/task", edit);
+    } catch (err) {
+      // An acknowledgement on the laptop may have won the race with Undo.
+      // Never discard subsequent edits, or silently recreate an archived ID.
+      if (
+        edit.action === "reopen" &&
+        err instanceof Archived &&
+        current.queue.length === 1
+      ) {
+        const state: State = await request("/state");
+        if (!state.tasks.some((t) => t.id === edit.id))
+          await save({ state, queue: [] });
+      }
+      throw err;
+    }
     await save({ ...current, queue: current.queue.slice(1) });
   }
   const state: State = await request("/state");

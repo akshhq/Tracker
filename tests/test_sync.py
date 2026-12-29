@@ -4,7 +4,7 @@ import uuid
 from pathlib import Path
 from unittest.mock import patch
 
-from companion.__main__ import backup, restore
+from companion.__main__ import backup, reopen_copy, restore
 from companion.history import analytics, dashboard
 from companion.register import LOGS, new_task, read, write
 from companion.sync import api, initial, journal, sync
@@ -50,7 +50,9 @@ class Recovery(unittest.TestCase):
             return {"tasks": list(self.cloud.values())}
         if path == "/task":
             self.writes.append(item)
-            task = self.cloud.setdefault(item["id"], dict(self.task, sessions=[]))
+            task = self.cloud.setdefault(
+                item["id"], dict(self.task, id=item["id"], sessions=[])
+            )
             self.assertEqual(task["rev"], item["rev"])
             task.update(item["changes"])
             task.update(rev=item["rev"] + 1, mutation=item["mutation"])
@@ -123,6 +125,66 @@ class Recovery(unittest.TestCase):
         write(self.path, {})
         restore(self.folder, name)
         self.assertIn(self.id, read(self.path))
+
+    def test_undo_grace_and_interrupted_archive(self):
+        self.cloud[self.id] = dict(
+            self.task,
+            rev=2,
+            actual=2,
+            completed=50000,
+            updated=130000,
+            status="completed",
+            sessions=[self.session],
+        )
+        with patch("companion.sync.time.time", return_value=140):
+            self.run_sync()
+        self.assertIn(self.id, read(self.path))
+        self.assertNotIn(self.id, read(self.folder / "archive.csv"))
+        self.lost = "ack"
+        with self.assertRaises(OSError):
+            self.run_sync()
+        self.cloud[self.id].update(rev=3, completed=None, status="pending")
+        self.lost = None
+        with (
+            patch("companion.sync.write", side_effect=OSError()),
+            self.assertRaises(OSError),
+        ):
+            self.run_sync()
+        self.run_sync()
+        self.run_sync()
+        self.assertEqual(read(self.path)[self.id]["status"], "pending")
+        self.assertNotIn(self.id, read(self.folder / "archive.csv"))
+        self.assertEqual(len(read(self.folder / "time_logs.csv", LOGS)), 1)
+
+    def test_archive_copy_is_idempotent_and_keeps_history_local(self):
+        self.cloud[self.id] = dict(
+            self.task,
+            rev=2,
+            actual=2,
+            completed=130000,
+            status="completed",
+            sessions=[self.session],
+            recurrence="weekly",
+            subtasks=[{"title": "Practice", "done": True}],
+        )
+        self.run_sync()
+        with journal(self.folder) as db:
+            new_id = reopen_copy(self.folder, db, self.id)
+            self.assertEqual(new_id, reopen_copy(self.folder, db, self.id))
+        row = read(self.path)[new_id]
+        self.assertEqual(row["status"], "pending")
+        self.assertEqual(row["actual"], 0)
+        self.assertEqual(row["recurrence"], "none")
+        self.assertNotEqual(new_id, self.id)
+        self.assertTrue(row["subtasks"][0]["done"])
+        self.assertEqual(read(self.folder / "archive.csv")[self.id]["actual"], 2)
+        self.assertIn("python -m companion reopen " + self.id, dashboard(self.folder))
+        self.run_sync()
+        self.assertEqual(self.cloud[new_id]["actual"], 0)
+        self.assertEqual(self.cloud[new_id]["sessions"], [])
+        self.cloud[self.id] = dict(self.task, rev=3, sessions=[])
+        with self.assertRaisesRegex(ValueError, "already archived"):
+            self.run_sync()
 
     def test_new_edit_while_offline(self):
         write(self.path, {self.id: self.task})

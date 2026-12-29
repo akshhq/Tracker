@@ -138,7 +138,31 @@ try {
     changes: { status: "completed" },
   });
   assert.equal(finish.status, 200);
-  assert.equal((await fetchLocal("/ack", sync, { id, rev: 2 })).status, 200);
+  const undo = {
+    id,
+    rev: 2,
+    action: "reopen",
+    mutation: crypto.randomUUID(),
+    changes: {},
+  };
+  assert.equal((await fetchLocal("/task", sync, undo)).status, 403);
+  const reopened = await fetchLocal("/task", owner, undo);
+  assert.equal(reopened.status, 200);
+  assert.equal((await reopened.json()).status, "pending");
+  assert.equal((await fetchLocal("/ack", sync, { id, rev: 2 })).status, 409);
+  assert.equal(
+    (
+      await fetchLocal("/task", owner, {
+        id,
+        rev: 3,
+        mutation: crypto.randomUUID(),
+        changes: { status: "completed" },
+      })
+    ).status,
+    200,
+  );
+  assert.equal((await fetchLocal("/ack", sync, { id, rev: 4 })).status, 200);
+  assert.equal((await fetchLocal("/task", owner, undo)).status, 410);
   const subscribed = await fetchLocal("/subscribe", owner, {
     endpoint: "https://fcm.googleapis.com/fake",
     keys: {

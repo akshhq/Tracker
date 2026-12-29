@@ -4,7 +4,9 @@
 
 - [x] Obtain release authorization and exact Pages address. Configure Worker, D1, Google owner, Cron, VAPID, sync and Actions variables.
 - [x] Publish the approved Pages build, verify the desktop sign-in and compare the private import with the production CSV, backup and API. Check the Windows watcher heartbeat.
-- [x] Verify the desktop subscription and provider acceptance. Confirm actual banner visibility on each device separately.
+- [x] Verify the desktop subscription and provider acceptance.
+- [x] Test unchecking completed work, retry after offline edits, and recovery across archive acknowledgement.
+- [ ] Confirm actual system banner visibility on each device separately.
 - [ ] Review trust in all sibling projects on the shared Pages origin and keep an encrypted offline copy of the private profile.
 - [ ] Enter the actual college timetable, free periods, exceptions, projects and deadlines. Verify plan results with the owner.
 - [ ] Verify Google redirects in installed Android and desktop browsers with third-party cookies blocked. Check API denial, logout and real subscription rotation. Test quiet hours, delayed and closed-PWA pushes, cross-device conflicts and PC-off completion using synthetic data first.

@@ -265,9 +265,13 @@ function Workspace({ state }: { state: State }) {
   const today = planningDay(now, s),
     d = shift(today, offset);
   const active = tasks.filter((t) => !done(t)),
-    complete = tasks.filter(
-      (t) => t.status === "completed" && planningDay(t.completed!, s) === d,
-    );
+    completed = tasks
+      .filter((t) => t.status === "completed")
+      .sort((a, b) => b.completed! - a.completed!),
+    recent = completed.find(
+      (t) => t.completed! <= now + 1000 && t.completed! > now - 60000,
+    ),
+    complete = completed.filter((t) => planningDay(t.completed!, s) === d);
   const { slots, warnings } = useMemo(() => plan(tasks, s, d), [tasks, s, d]);
   const next = slots.find((x) => x.end > minuteAt(now) && dateAt(now) === d);
   const live = active.find(running),
@@ -367,8 +371,13 @@ function Workspace({ state }: { state: State }) {
     t.subtasks.some((item) => !item.done)
       ? confirmFinish(t)
       : change(t, { status: "completed" });
+  function reopen(t: Task) {
+    select(t.id);
+    if (status === "completed") restrict("");
+    return change(t, {}, "reopen");
+  }
   const row = (t: Task, x?: Slot, i = 0) => {
-    const planner = p === "Planner",
+    const planner = p === "Planner" && !done(t),
       finished = done(t);
     return (
       <div
@@ -399,9 +408,11 @@ function Workspace({ state }: { state: State }) {
           )}
           <button
             className={"complete " + hue(t.group)}
-            disabled={finished}
-            aria-label={"Complete " + t.title}
-            onClick={() => finish(t)}
+            aria-label={(finished ? "Reopen " : "Complete ") + t.title}
+            title={
+              finished ? "Uncheck and return to active tasks" : "Mark complete"
+            }
+            onClick={() => (finished ? reopen(t) : finish(t))}
           >
             {finished && <Check />}
           </button>
@@ -429,7 +440,11 @@ function Workspace({ state }: { state: State }) {
             <Clock3 />
             {duration(x ? x.end - x.start : t.estimate)}
           </span>
-          {planner ? (
+          {finished ? (
+            <button className="reopen" onClick={() => reopen(t)}>
+              Reopen
+            </button>
+          ) : planner ? (
             <div className="orders">
               <button
                 aria-label="Move earlier"
@@ -445,15 +460,13 @@ function Workspace({ state }: { state: State }) {
               </button>
             </div>
           ) : (
-            !finished && (
-              <button
-                className="more"
-                aria-label={"Edit " + t.title}
-                onClick={() => edit(t)}
-              >
-                <Ellipsis />
-              </button>
-            )
+            <button
+              className="more"
+              aria-label={"Edit " + t.title}
+              onClick={() => edit(t)}
+            >
+              <Ellipsis />
+            </button>
           )}
         </div>
         {!!t.subtasks.length && (
@@ -552,7 +565,7 @@ function Workspace({ state }: { state: State }) {
       )}
     </>
   );
-  const results = active
+  const results = (status === "completed" ? completed : active)
     .filter(
       (t) =>
         (!group || t.group === group) &&
@@ -569,17 +582,19 @@ function Workspace({ state }: { state: State }) {
           .includes(q.toLowerCase()),
     )
     .sort((a, b) =>
-      sort === "Deadline"
-        ? deadline(a.due) - deadline(b.due) ||
-          a.rank - b.rank ||
-          a.created - b.created ||
-          a.title.localeCompare(b.title)
-        : sort === "Priority"
-          ? ["urgent", "high", "medium", "low"].indexOf(a.priority) -
-            ["urgent", "high", "medium", "low"].indexOf(b.priority)
-          : sort === "Duration"
-            ? a.estimate - b.estimate
-            : b.created - a.created,
+      status === "completed"
+        ? b.completed! - a.completed!
+        : sort === "Deadline"
+          ? deadline(a.due) - deadline(b.due) ||
+            a.rank - b.rank ||
+            a.created - b.created ||
+            a.title.localeCompare(b.title)
+          : sort === "Priority"
+            ? ["urgent", "high", "medium", "low"].indexOf(a.priority) -
+              ["urgent", "high", "medium", "low"].indexOf(b.priority)
+            : sort === "Duration"
+              ? a.estimate - b.estimate
+              : b.created - a.created,
     );
   return (
     <div className="shell">
@@ -652,6 +667,14 @@ function Workspace({ state }: { state: State }) {
             </button>
           </div>
         </header>
+        {recent && (p !== "All tasks" || status !== "completed") && (
+          <div className="undo">
+            <span>Completed · {recent.title}</span>
+            <button onClick={() => reopen(recent)}>
+              <RotateCw /> Undo
+            </button>
+          </div>
+        )}
         {(alert || !!current?.queue.length) && (
           <div role="status" className="status">
             {alert || "Saving…"} {current?.queue.length || ""}
@@ -822,22 +845,36 @@ function Workspace({ state }: { state: State }) {
                 <option>pending</option>
                 <option>in-progress</option>
                 <option>paused</option>
+                <option value="completed">Completed</option>
               </select>
-              <label>
-                <ChevronsUpDown />
-                <select
-                  aria-label="Sort"
-                  value={sort}
-                  onChange={(e) => order(e.target.value)}
-                >
-                  {["Deadline", "Duration", "Priority", "Newest"].map((v) => (
-                    <option key={v}>{v}</option>
-                  ))}
-                </select>
-              </label>
+              {status !== "completed" && (
+                <label>
+                  <ChevronsUpDown />
+                  <select
+                    aria-label="Sort"
+                    value={sort}
+                    onChange={(e) => order(e.target.value)}
+                  >
+                    {["Deadline", "Duration", "Priority", "Newest"].map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
+            {status === "completed" && (
+              <p>
+                Uncheck a task to reopen it before local archival. Older tasks
+                are in Local history.
+              </p>
+            )}
             {results.map((t) => row(t))}
-            {!results.length && empty}
+            {!results.length &&
+              (status === "completed" ? (
+                <p>No matching tasks awaiting archive.</p>
+              ) : (
+                empty
+              ))}
           </>
         )}
         {p === "Calendar" && (

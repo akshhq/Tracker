@@ -23,6 +23,43 @@ def backup(folder):
     print(name)
 
 
+def reopen_copy(folder, db, task_id):
+    """Stage fresh work without ever transmitting an archive row or time log."""
+    task = read(folder / "archive.csv").get(task_id)
+    require(task and task["status"] == "completed", "Completed task not found")
+    record = db.execute("select value from meta where key='archiving'").fetchone()
+    require(
+        not record or task_id not in json.loads(record[0]),
+        "Finish syncing the archive before reopening",
+    )
+    path = folder / "tasks.csv"
+    before = read(path)
+    require(task_id not in before, "Original task still active")
+    key = "reopened/" + task_id
+    prior = db.execute("select value from meta where key=?", (key,)).fetchone()
+    row = new_task(task["title"], task["group"])
+    if prior:
+        row["id"] = prior[0]
+        if row["id"] in before or row["id"] in read(folder / "archive.csv"):
+            return row["id"]
+    else:
+        with db:
+            db.execute("insert into meta values(?,?)", (key, row["id"]))
+    for field in (
+        "project",
+        "description",
+        "priority",
+        "due",
+        "estimate",
+        "rank",
+        "labels",
+        "subtasks",
+    ):
+        row[field] = task[field]
+    write(path, {**before, row["id"]: row}, expected=before)
+    return row["id"]
+
+
 def restore(folder, name):
     import sqlite3
 
@@ -67,7 +104,7 @@ def main():
     add.add_argument("title")
     add.add_argument("--group", required=True)
     add.add_argument("--estimate", type=int, default=45)
-    for v in ["update", "finish", "inspect", "resolve"]:
+    for v in ["update", "finish", "inspect", "resolve", "reopen"]:
         cmd = commands.add_parser(v)
         cmd.add_argument("id")
         if v == "update":
@@ -97,6 +134,8 @@ def main():
             restore(folder, args.zip)
         elif action == "backup":
             backup(folder)
+        elif action == "reopen":
+            print("Reopened copy", reopen_copy(folder, db, args.id))
         elif action == "report":
             report(folder)
         elif action == "status":

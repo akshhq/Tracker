@@ -70,7 +70,12 @@ export async function mutate(db: D1Database, e: Edit, now = Date.now()) {
   const { tasks, settings, version } = await snapshot(db);
   const old = tasks.find((t) => t.id === e.id);
   if (old && old.mutation === e.mutation) return old;
-  if ((old?.rev ?? 0) !== e.rev || (old && done(old)))
+  if (e.action === "reopen" && !old)
+    throw new Problem(
+      "Already archived. Restore a copy from Local history.",
+      410,
+    );
+  if ((old?.rev ?? 0) !== e.rev || (old && done(old) && e.action !== "reopen"))
     throw new Problem(
       "Revision conflict. Compare your edit with the current task.",
       409,
@@ -92,6 +97,21 @@ export async function mutate(db: D1Database, e: Edit, now = Date.now()) {
     throw new Problem("Invalid timer or progress transition.", 409);
   }
   const t = taskSchema.parse(updated);
+  if (e.action === "reopen") {
+    // A prerequisite may have been archived while this task was complete.
+    const gone = t.dependencies.filter((id) => !tasks.some((x) => x.id === id));
+    if (gone.length) {
+      const rows = await db
+        .prepare(
+          "SELECT id FROM tombstones WHERE completed=1 AND id IN (SELECT value FROM json_each(?))",
+        )
+        .bind(JSON.stringify(gone))
+        .all<{ id: string }>();
+      const resolved = new Set(rows.results.map((x) => x.id));
+      if (gone.some((id) => !resolved.has(id))) t.blocked = true;
+      t.dependencies = t.dependencies.filter((id) => !gone.includes(id));
+    }
+  }
   if (
     !settings.groups.includes(t.group) ||
     (t.project && !settings.projects.includes(t.project))

@@ -255,7 +255,19 @@ def sync(folder, db, send=api, resolve=None):
             raise ValueError("Archived row edited " + i)
     pending = []
     mirror = {}
+    # A verified copy can exist before /ack succeeds. Only such provisional
+    # rows can be superseded by a newer, owner-reopened server revision.
+    record = db.execute("select value from meta where key='archiving'").fetchone()
+    provisional = json.loads(record[0]) if record else {}
+    prior_history = history.copy()
     for i, t in remote.items():
+        if (
+            i in history
+            and [history[i]["rev"], history[i]["mutation"]] in provisional.get(i, [])
+            and t["rev"] > history[i]["rev"]
+            and history[i]["status"] == "completed"
+        ):
+            del history[i]
         for s in t["sessions"]:
             if s["end"] is not None:
                 log = dict(s, task=i)
@@ -264,7 +276,16 @@ def sync(folder, db, send=api, resolve=None):
                     "changed time log",
                 )
                 times[log["id"]] = log
-        if t["completed"] is None:
+        # Give browser completions a full minute for quick undo. Local
+        # completions submitted by this sync still archive immediately.
+        undo_window = (
+            t["status"] == "completed"
+            and t["completed"] is not None
+            and time.time() * 1000 - max(t["completed"], t["updated"]) < 60000
+            and i not in queued
+            and i not in history
+        )
+        if t["completed"] is None or undo_window:
             require(i not in history, "active id already archived")
             mirror[i] = project(t)
         else:
@@ -273,7 +294,16 @@ def sync(folder, db, send=api, resolve=None):
             history[i] = project(t)
             pending.append((i, t["rev"]))
     write(logs, times, LOGS)
-    write(archive, history)
+    for i, rev in pending:
+        marker = [rev, history[i]["mutation"]]
+        if marker not in provisional.setdefault(i, []):
+            provisional[i].append(marker)
+    with db:
+        db.execute(
+            "insert or replace into meta values('archiving',?)",
+            (json.dumps(provisional),),
+        )
+    write(archive, history, expected=prior_history)
     require(
         read(logs, LOGS) == times and read(archive) == history, "archive verification"
     )
@@ -287,6 +317,7 @@ def sync(folder, db, send=api, resolve=None):
         send("/ack", {"id": i, "rev": rev})
     send("/synced", {})
     with db:
+        db.execute("delete from meta where key='archiving'")
         db.execute(
             "insert or replace into meta values('last',?)", (str(int(time.time())),)
         )

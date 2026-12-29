@@ -16,7 +16,7 @@ b2c19a7e-63aa-45c8-975e-e7ff76b45901,Read design notes,Personal,,Check examples,
 | priority | low, medium, high, urgent |
 | due | Blank, YYYY-MM-DD through end of civil day IST, or YYYY-MM-DDTHH:mm IST. Never infer a date. |
 | estimate, actual | Planned minutes 1–100000. Actual is system-managed closed-session minutes rounded to hundredths. |
-| status | pending, in-progress, paused, completed, cancelled. Terminal rows are immutable pending archival. |
+| status | pending, in-progress, paused, completed, cancelled. Leave terminal CSV rows untouched. The owner can uncheck a completion in Tracker until archival. |
 | progress | Integer 0–99 while open. Completing sets 100. |
 | date, block, locked | Optional earliest planning date YYYY-MM-DD, start HH:mm IST and true/false. Lock needs both fields. |
 | rank | Integer −1000000 to 1000000. Lower scores move work earlier. Default 0. |

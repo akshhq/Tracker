@@ -53,11 +53,31 @@ test("create, edit, timer reload, offline completion and reconnect", async ({
   await context.setOffline(true);
   await page.getByRole("button", { name: "Complete Edited work" }).click();
   await expect(page.getByRole("status")).toContainText("Offline");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Complete Edited work" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Complete Edited work" }).click();
+  await expect(
+    page.getByRole("button", { name: "Undo", exact: true }),
+  ).toBeVisible();
   await context.setOffline(false);
   await expect(page.getByText("Local workspace")).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "All tasks" })).toBeVisible();
-  await expect(page.getByText("Edited work")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Complete Edited work" }),
+  ).toHaveCount(0);
+  await page.getByLabel("Filter status").selectOption("completed");
+  await page.getByRole("button", { name: "Reopen Edited work" }).click();
+  await expect(
+    page.getByRole("button", { name: "Complete Edited work" }),
+  ).toBeVisible();
+  await expect(page.getByText("Local workspace")).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Complete Edited work" }),
+  ).toBeVisible();
 });
 test("mobile navigation, denied push, responsive layout and accessibility", async ({
   page,

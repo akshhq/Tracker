@@ -24,7 +24,7 @@ export type Edit = {
   rev: number;
   mutation: string;
   changes: Partial<Task>;
-  action?: "start" | "stop" | "pause" | "manual";
+  action?: "start" | "stop" | "pause" | "manual" | "reopen";
   minutes?: number;
   at?: number;
 };
@@ -81,6 +81,21 @@ export function applyEdit(old: Task, e: Edit, now: number): Task {
     mutation: e.mutation,
     rev: old.rev + 1,
   };
+  if (e.action === "reopen") {
+    if (
+      old.status !== "completed" ||
+      Object.keys(e.changes).length ||
+      e.minutes !== undefined
+    )
+      throw Error("Only completed tasks can be reopened.");
+    t.status = "pending";
+    t.completed = null;
+    t.progress = old.previousProgress ?? 0;
+    delete t.previousProgress;
+    // The next occurrence already owns the recurring series.
+    t.recurrence = "none";
+    return t;
+  }
   if (done(old)) throw Error("This task is awaiting archive.");
   if (e.action === "start") {
     if (running(t) || done(t)) throw Error("Check your active timer.");
@@ -115,7 +130,10 @@ export function applyEdit(old: Task, e: Edit, now: number): Task {
     ) / 100;
   if (done(t)) {
     t.completed = e.at ?? now;
-    if (t.status === "completed") t.progress = 100;
+    if (t.status === "completed") {
+      t.previousProgress = old.progress;
+      t.progress = 100;
+    }
   } else if (t.progress === 100)
     throw Error("Choose Completed to finish this task.");
   return t;

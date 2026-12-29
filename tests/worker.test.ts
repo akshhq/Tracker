@@ -24,7 +24,7 @@ const edit = (): Edit => ({
   changes: { title: "Sample" },
 });
 const rotate = (e: Edit, changes: Edit["changes"]): Edit => ({
-  ...e,
+  id: e.id,
   rev: e.rev + 1,
   mutation: crypto.randomUUID(),
   changes,
@@ -50,6 +50,51 @@ test("D1 revision race, atomic recurrence replay, archive ack and tombstone", as
   await acknowledge(DB, a.id, 2);
   await assert.rejects(mutate(DB, a, now));
   assert.equal((await snapshot(DB)).tasks.length, 1);
+});
+test("undo restores work, rejects stale archive and keeps one recurrence", async () => {
+  const { DB } = database();
+  const a = edit();
+  a.changes = {
+    ...a.changes,
+    progress: 40,
+    recurrence: "daily",
+    date,
+    subtasks: [{ title: "Read", done: true }],
+  };
+  await mutate(DB, a, now);
+  const log: Edit = { ...rotate(a, {}), action: "manual", minutes: 10 };
+  await mutate(DB, log, now);
+  const finish = rotate(log, { status: "completed" });
+  await mutate(DB, finish, now);
+  const undo: Edit = { ...rotate(finish, {}), action: "reopen" };
+  await assert.rejects(
+    mutate(DB, { ...undo, changes: { title: "Overwrite" } }, now),
+  );
+  await assert.rejects(
+    route(
+      { DB } as Env,
+      "/task",
+      undo,
+      "sync",
+      new Request("https://api.invalid/task", { method: "POST" }),
+    ),
+  );
+  const reopened = await mutate(DB, undo, now);
+  assert.equal(reopened.status, "pending");
+  assert.equal(reopened.completed, null);
+  assert.equal(reopened.progress, 40);
+  assert.equal(reopened.actual, 10);
+  assert.equal(reopened.subtasks[0].done, true);
+  assert.equal(reopened.recurrence, "none");
+  assert.deepEqual(await mutate(DB, undo, now), reopened);
+  await assert.rejects(acknowledge(DB, a.id, 3));
+  await assert.rejects(
+    mutate(DB, { ...rotate(undo, {}), action: "reopen" }, now),
+  );
+  await mutate(DB, rotate(undo, { status: "completed" }), now);
+  assert.equal((await snapshot(DB)).tasks.length, 2);
+  await acknowledge(DB, a.id, 5);
+  await assert.rejects(mutate(DB, undo, now), /Already archived/);
 });
 test("parallel sessions and cyclic dependencies refused", async () => {
   const { DB } = database(),

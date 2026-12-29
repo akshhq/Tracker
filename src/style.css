@@ -462,6 +462,42 @@ main {
 .finished strong {
   text-decoration: line-through;
 }
+.finished .complete:hover {
+  border-color: var(--green);
+  background: white;
+}
+.finished .complete:hover svg {
+  opacity: 0;
+}
+.undo {
+  position: sticky;
+  top: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 12px 6px 16px;
+  background: var(--mint);
+  color: var(--green);
+  border-radius: 12px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+.undo span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.undo button,
+.reopen {
+  color: var(--green);
+  font-weight: 670;
+  flex: none;
+}
+.undo svg {
+  width: 15px;
+}
 .taskName,
 .deadline {
   flex: 1;

@@ -1,5 +1,13 @@
 # Progress · 29 December 2026
 
+## Reopening completed tasks
+
+Added Undo, the Completed filter and owner-only reopening before archival. The companion delays browser archival for a minute and reconciles interrupted acknowledgements. Local History supplies a command for creating a fresh copy after archival.
+
+On Windows with Node 24, used a clean release directory with `npm ci` and `npx playwright install chromium`. Ran `npm run verify` (11 TypeScript, 10 Python and 6 Chromium tests), Prettier, Ruff and `npm run worker:check` with metrics disabled and the example config. Tested offline undo and reload, recurrence, archived copies, stale acknowledgement and interrupted sync. The Miniflare test checks owner and companion permissions and rejects reopening an acknowledged ID.
+
+The checklist release passed [Linux CI](https://github.com/akshhq/Tracker/actions/runs/52415262321) and [Pages publishing](https://github.com/akshhq/Tracker/actions/runs/52415323539).
+
 ## Inline checklists and system reminders
 
 Show topics beneath their parent tasks in the task list, plan and timer. Search includes checklist titles. Repeated slots share a single checklist and expand on demand. Saved topics, manual progress and task identities are unchanged. Online and offline edits use the existing revision queue. A confirmation guards against archiving a task with unchecked items.

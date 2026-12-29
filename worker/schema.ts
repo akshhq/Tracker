@@ -50,6 +50,7 @@ export const taskSchema = z.strictObject({
   created: stamp,
   updated: stamp,
   completed: stamp.nullable(),
+  previousProgress: z.int().min(0).max(99).optional(),
   rev: z.int().nonnegative(),
   mutation: z.uuid().nullable(),
   actual: z.number().nonnegative(),
@@ -69,7 +70,7 @@ export const edit = z.strictObject({
   rev: z.int().nonnegative(),
   mutation: z.uuid(),
   changes: z.strictObject(fields).partial(),
-  action: z.enum(["start", "pause", "stop", "manual"]).optional(),
+  action: z.enum(["start", "pause", "stop", "manual", "reopen"]).optional(),
   minutes: z.int().min(1).max(1440).optional(),
   at: stamp.optional(),
 });

@@ -70,7 +70,7 @@ if (!sql.prepare("SELECT * FROM settings").get()) {
       ...(i >= 6
         ? {
             status: "completed",
-            completed: now,
+            completed: now - (i - 5) * 3600000 + 1200000,
             progress: 100,
             actual: 20,
             sessions: [

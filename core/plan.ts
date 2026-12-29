@@ -215,6 +215,7 @@ export function successor(t: Task, s: Settings) {
     sessions: [],
     status: "pending" as const,
     actual: 0,
+    previousProgress: undefined,
     progress: 0,
     completed: null,
     created: t.completed,

@@ -45,7 +45,7 @@ export async function route(
     case "/task": {
       const input = edit.parse(data);
       if (scope === "sync" && input.action)
-        throw new Problem("Sync cannot operate timers", 403);
+        throw new Problem("This action requires the owner.", 403);
       return mutate(db, input);
     }
     case "/ack": {

@@ -85,9 +85,19 @@ def dashboard(folder):
     )
     return (
         page
-        + '<h2>Archive</h2><div class="archive">'
+        + "<h2>Archive</h2><p>To reopen an archived task, run its command in the Tracker project folder. "
+        'A fresh task will sync on the next pass. The original and its time logs stay here.</p><div class="archive">'
         + table(
-            ["Date", "Task", "Group", "Status", "Estimate", "Actual", "Late"],
+            [
+                "Date",
+                "Task",
+                "Group",
+                "Status",
+                "Estimate",
+                "Actual",
+                "Late",
+                "Reopen a copy",
+            ],
             [
                 (
                     local(t["completed"]).date(),
@@ -97,6 +107,9 @@ def dashboard(folder):
                     t["estimate"],
                     t["actual"],
                     missed(t),
+                    "python -m companion reopen " + t["id"]
+                    if t["status"] == "completed"
+                    else "",
                 )
                 for t in rows
             ],
@@ -114,6 +127,7 @@ section{max-height:19rem;overflow:auto}h3{margin-top:0}
 label,progress{display:block;width:100%;accent-color:#116857}label{margin:1em 0;overflow-wrap:anywhere}
 b{float:right}progress{height:11px;margin-top:6px}
 .archive{overflow:auto}table{width:100%;border-collapse:collapse}td,th{padding:.7rem;border-bottom:1px solid #dae8e1;text-align:left}
+td:last-child{user-select:all;font:13px monospace;min-width:23ch;overflow-wrap:anywhere}
 th{background:#e6f5ef}h2{margin-top:1.5em;font-size:20px;letter-spacing:-.4px}
 """
 
