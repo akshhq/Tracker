@@ -188,6 +188,7 @@ test("real Web Crypto payload, retry and expired device removal with fake transp
   let calls = 0;
   const send = async (_: unknown, init?: RequestInit) => {
     calls++;
+    assert.equal(init?.redirect, "manual");
     assert.ok(
       new Headers(init?.headers).get("authorization")?.startsWith("vapid "),
     );

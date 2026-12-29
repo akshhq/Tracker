@@ -2,6 +2,10 @@
 
 ## Production rollout
 
+The [Linux verification](https://github.com/akshhq/Tracker/actions/runs/52412369178) and [manual Pages release](https://github.com/akshhq/Tracker/actions/runs/52412455142) passed for 239961f. Verified HTTP 200 for all static files, the manifest scope, a real owner sign-in, the dashboard and the companion heartbeat. Checked the private CSV against the API and the new backup, confirmed an empty queue, generated an analytics report and started Windows logon sync. The loopback history server returned 401 without authentication and 200 for its session owner.
+
+Chrome subscribed successfully. The initial push test never reached the provider. Reproduced the failure with synthetic keys in Miniflare and fixed the unsupported redirect mode. The new Worker integration check expects an encrypted request to reach the simulated provider and records its 201 response.
+
 Configured the approved Pages variables, applied the first D1 migration, verified the owner using a signed Google token, removed the temporary callback, and deployed the Worker with private bindings and a five-minute schedule. Live checks confirmed anonymous denial, origin checks, preflight, sync authentication and denial of settings edits with sync credentials. Ran `python -m companion init`, `sync`, `status` and `backup` in the separate production directory.
 
 In a clean Windows checkout, ran `npm ci`, `npx playwright install chromium`, `npm run verify` with the release URLs and `npm run worker:check` with the example configuration. The early morning run exposed a future-dated sample session. Anchoring sample history to startup fixed the overlap, and the suite passed. The live companion now identifies its HTTP client explicitly.

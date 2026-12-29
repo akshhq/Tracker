@@ -1,7 +1,7 @@
 import { Miniflare, Response, convertV4MiniflareOptions } from "miniflare";
 import { generateKeyPair, exportJWK, SignJWT } from "jose";
 import { readFileSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { createECDH, createHash, randomBytes } from "node:crypto";
 import assert from "node:assert/strict";
 import { defaults } from "../worker/defaults.ts";
 const { privateKey, publicKey } = await generateKeyPair("RS256");
@@ -10,10 +10,20 @@ const origin = "https://app.invalid",
 const challenge = (v) => createHash("sha256").update(v).digest("hex");
 const secret = crypto.randomUUID(),
   verifier = secret + crypto.randomUUID();
+const vapid = createECDH("prime256v1");
+const vapidPublic = vapid.generateKeys().toString("base64url");
+let pushRequests = 0;
 let nonce = "",
   subject = "owner";
 const fake = async (req) => {
   const url = new URL(req.url);
+  if (req.url === "https://fcm.googleapis.com/fake") {
+    assert.equal(req.method, "POST");
+    assert.match(req.headers.get("authorization"), /^vapid /);
+    assert.equal(req.headers.get("content-encoding"), "aes128gcm");
+    pushRequests++;
+    return new Response(null, { status: 201 });
+  }
   if (url.hostname === "oauth2.googleapis.com") {
     const token = await new SignJWT({ nonce })
       .setProtectedHeader({ alg: "RS256", kid: "test" })
@@ -55,7 +65,10 @@ const mf = new Miniflare(
       GOOGLE_ID: "client",
       GOOGLE_SECRET: "fake",
       SYNC_HASH: challenge(secret),
-      INITIAL_PROFILE: JSON.stringify(defaults()),
+      INITIAL_PROFILE: JSON.stringify({ ...defaults(), wake: 0, sleep: 1439 }),
+      VAPID_PUBLIC: vapidPublic,
+      VAPID_PRIVATE: vapid.getPrivateKey().toString("base64url"),
+      VAPID_SUBJECT: "mailto:example@example.invalid",
     },
     outboundService: fake,
   }),
@@ -126,6 +139,28 @@ try {
   });
   assert.equal(finish.status, 200);
   assert.equal((await fetchLocal("/ack", sync, { id, rev: 2 })).status, 200);
+  const subscribed = await fetchLocal("/subscribe", owner, {
+    endpoint: "https://fcm.googleapis.com/fake",
+    keys: {
+      p256dh: createECDH("prime256v1").generateKeys().toString("base64url"),
+      auth: randomBytes(16).toString("base64url"),
+    },
+  });
+  assert.equal(subscribed.status, 200);
+  const test = await fetchLocal("/test", owner, {});
+  if (test.status === 400) {
+    assert.equal(
+      (await test.json()).error,
+      "Test queued until quiet hours end.",
+    );
+  } else {
+    assert.equal(test.status, 200);
+    assert.equal(pushRequests, 1, "Worker must reach the mock push provider");
+    assert.equal(
+      await db.prepare("SELECT code FROM delivery").first("code"),
+      201,
+    );
+  }
   assert.equal((await fetchLocal("/logout", owner, {})).status, 200);
   assert.equal((await fetchLocal("/state", owner)).status, 401);
   console.log(

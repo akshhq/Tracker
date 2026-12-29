@@ -218,7 +218,8 @@ export async function dispatch(
       code = (
         await send(sub.endpoint, {
           ...payload,
-          redirect: "error",
+          // Return 3xx as a failed delivery. Never forward the signed request.
+          redirect: "manual",
           signal: AbortSignal.timeout(10000),
         })
       ).status;

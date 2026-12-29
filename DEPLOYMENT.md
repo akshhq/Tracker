@@ -72,6 +72,8 @@ npx wrangler deploy
 
 ## Android and desktop push acceptance
 
+Keep outbound Web Push requests in manual redirect mode. The pinned compatibility date predates support for the error mode, which rejects the request before sending. The Worker treats 3xx responses as delivery failures and does not forward credentials. See [Workers redirect handling](https://developers.cloudflare.com/workers/runtime-apis/request/). Verify a mock provider receives the encrypted request with `npm run worker:check` before publishing Worker changes.
+
 Open the actual URL in Android Chrome and install the app. From Settings enable push with a user gesture. Confirm a denied permission leaves in-app reminders available. Enable permissions via browser and OS if needed. Send a test during permitted hours, check subscription and the generic lock-screen text. Schedule a fresh block and a deadline, close all PWA tabs, switch the laptop off, leave the phone online and wait through a Cron interval. Verify just one notification per device and event, open the inbox, snooze once, complete the task, then check quiet-hour deferral and no further reminders. Do not force-stop the browser. Test unsubscribing, resubscribing, stale endpoint removal and desktop delivery. Inspect acceptance codes without recording endpoints. Repeat under battery saver. A provider acceptance response alone does not prove display.
 
 ## Companion setup, autostart and recovery
