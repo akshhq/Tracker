@@ -1,9 +1,9 @@
 import { minuteAt } from "../core/plan";
-export default function mount() {
+export default function mount(host) {
   /* Calendar files (.ics): read events in, write the plan out. Browser and Node. */
   (function (root, factory) {
     (root.WP = root.WP || {}).ics = factory(root.WP.dates);
-  })(window, function (D) {
+  })(host, function (D) {
     "use strict";
     var BYDAY = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 

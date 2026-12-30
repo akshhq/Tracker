@@ -2,8 +2,8 @@
 
 ## Release and device checks
 
-- [x] Integrate all eight planner screens and verify private owner sync, offline conflict handling, calendar files, backup restore and the linked task bridge with synthetic data.
-- [ ] Check microphone permission and speech recognition on the owner's intended devices. Check timed planner reminders with the tab in the background.
+- [x] Merge routines and calendar tools into the Tracker workspace and verify private owner sync, offline conflict handling, calendar files, backup restore and the linked task bridge with synthetic data.
+- [ ] Check microphone permission and speech recognition on the owner's intended devices. Check timed event reminders with the tab in the background.
 
 - [x] Obtain release authorization and exact Pages address. Configure Worker, D1, Google owner, Cron, VAPID, sync and Actions variables.
 - [x] Publish the approved Pages build, verify the desktop sign-in and compare the private import with the production CSV, backup and API. Check the Windows watcher heartbeat.

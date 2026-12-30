@@ -1,10 +1,10 @@
 import { dateAt, midnight } from "../core/plan";
-export default function mount() {
+export default function mount(host) {
   /* Dates, repeats and streaks. Plain date strings (YYYY-MM-DD) and minutes since
    midnight, so clock changes can never shift a day. Runs in the browser and in Node. */
   (function (root, factory) {
     (root.WP = root.WP || {}).dates = factory();
-  })(window, function () {
+  })(host, function () {
     "use strict";
     var DAY = 864e5;
     var DAY_NAMES = [

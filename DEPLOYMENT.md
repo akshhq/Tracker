@@ -108,9 +108,9 @@ Run backup before bulk edits, migrations and regularly thereafter. Copy ZIPs to 
 
 ## Ambitious Planner rollout
 
-Verify the owner and D1 binding, then list remote migrations. Apply the additive `0002.sql` before the Worker and manually publish Pages only after verifying the Worker. No credentials or companion changes are required. Verify anonymous and sync credential denial at `/planner`, then verify the signed-in view. Keep both Vite entries in the release and the offline allowlist. Close older Tracker tabs and reopen to activate an updated service worker.
+Verify the owner and D1 binding, then list remote migrations. Apply the additive `0002.sql` before the Worker and manually publish Pages only after verifying the Worker. No credentials or companion changes are required. Verify anonymous and sync credential denial at `/planner`, then verify the signed-in view. The integrated workspace uses a single entry. Deploy the complete generated asset list and service worker together. For an installation already on migration 0002 with the owner API, this integration requires only a Pages release. Close older Tracker tabs and reopen to activate an updated service worker.
 
-The validated planner document has a 1,800,000-byte limit. Planner-only history is stored in the private database and the browser's offline copy. It is outside the companion archive. Download a JSON backup from planner Settings before a large import, reset or rollback. When the top bar shows **Two versions**, download both copies before choosing the version to keep. To roll back, leave the additional table in place and preserve pending offline changes.
+The validated planner document has a 1,800,000-byte limit. Planner-only history is stored in the private database and the browser's offline copy. It is outside the companion archive. Download a JSON backup from Settings before a large import, reset or rollback. When sync shows **Two versions**, download both copies before choosing the version to keep. To roll back, leave the additional table in place and preserve pending offline changes.
 
 ## Reopening completed tasks
 

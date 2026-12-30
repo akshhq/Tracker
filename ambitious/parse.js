@@ -1,10 +1,10 @@
 import { minuteAt } from "../core/plan";
-export default function mount() {
+export default function mount(host) {
   /* Sentence reader: turns "call Mike at 6:30, gym at 8 and send proposal tomorrow"
    into plan items, repeating items, habits and water. Runs in the browser and in Node. */
   (function (root, factory) {
     (root.WP = root.WP || {}).parse = factory(root.WP.dates, root.WP.mend);
-  })(window, function (D, M) {
+  })(host, function (D, M) {
     "use strict";
     var OZ = 29.5735;
     var SEP = "\u0001",

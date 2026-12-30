@@ -1,9 +1,9 @@
-export default function mount() {
+export default function mount(host) {
   /* The rules of Workout, with no screen in them: the exercises, reading "bench 190 x 5", last time, bests,
    the week and which muscles light up. Everything is worked out from the sets that were logged. */
   (function (root, factory) {
     (root.WP = root.WP || {}).train = factory(root.WP.dates, root.WP.mend);
-  })(window, function (D, M) {
+  })(host, function (D, M) {
     "use strict";
     var LB = 2.2046226,
       MI = 1.609344;

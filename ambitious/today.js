@@ -1,11 +1,10 @@
 import { svg } from "./svg.js";
-import { minuteAt } from "../core/plan";
-export default function mount() {
-  /* Today: greeting, sentence box with live preview, the day's plan, water glass,
+export default function mount(host) {
+  /* Today: sentence box with live preview, the day's plan, water glass,
    habits, focus tile and the next 14 days. */
   (function () {
     "use strict";
-    var WP = window.WP,
+    var WP = host.WP,
       A = WP.app,
       h = A.h,
       icon = A.icon,
@@ -51,8 +50,7 @@ export default function mount() {
 
     function mount() {
       glass = WP.water.create();
-      el.date = h("p.date.fadein");
-      el.hi = h("h1.fadein");
+
       el.say = h("input", {
         id: "say",
         type: "text",
@@ -87,42 +85,6 @@ export default function mount() {
         h("button.add", { type: "submit", text: "Add" }),
       );
       el.note = h("div.note", { id: "note", "aria-live": "polite" });
-      el.planHead = h("div.head");
-      el.planBody = h("div.scroll", { "data-sk": "plan" });
-      /* the panel is short and shows the next few things; this opens the whole day */
-      el.planMore = h("button.link.more-link", {
-        type: "button",
-        hidden: true,
-        onclick: function () {
-          A.openDay(viewDay());
-        },
-      });
-      /* what is left from earlier days folds into one line, so today's plan is what shows */
-      el.planLate = h("button.link.more-link", {
-        type: "button",
-        hidden: true,
-        "data-fk": "late",
-        onclick: function () {
-          ui.lateOpen = !ui.lateOpen;
-          autoTop = null;
-          A.render();
-        },
-      });
-      el.planFoot = h("div.plan-foot", null, el.planMore, el.planLate);
-      el.plan = h(
-        "section.panel.glass.lens.plan",
-        { "aria-label": "Plan" },
-        el.planHead,
-        el.planBody,
-        el.planFoot,
-      );
-      el.planBody.addEventListener(
-        "scroll",
-        function () {
-          if (!moreQueued) moreQueued = requestAnimationFrame(countMore);
-        },
-        { passive: true },
-      );
       /* water */
       el.amount = h("span.amount");
       el.tap = h(
@@ -155,25 +117,20 @@ export default function mount() {
         "aria-label": "Focus",
       });
       el.days = h("section.days.glass.lens", { "aria-label": "Next 14 days" });
+      host.cleanup(() => recog?.abort());
       root = h(
         "div.todayview",
         null,
-        h("div.top", null, el.date, el.hi, el.ask, el.note),
+        h("div.top", null, el.ask, el.note),
         h(
           "div.shelf",
           null,
-          el.plan,
           el.workout,
           el.water,
           h("div.side", null, el.habits, el.focus),
         ),
         el.days,
       );
-      /* panels follow what is in them, so the bent glass edges are rebuilt whenever a panel changes size */
-      el.plan.addEventListener("click", function (e) {
-        if (!e.target.closest("button, input, li, a, .ed") && !A.editing())
-          el.say.focus();
-      });
       /* an empty part of these cards leads to the screen they belong to */
       [
         [el.workout, "workout"],
@@ -191,17 +148,7 @@ export default function mount() {
             A.go(x[1]);
         });
       });
-      if (window.ResizeObserver) {
-        var ro = new ResizeObserver(function () {
-          WP.glass.refresh();
-          countMore();
-        });
-        [el.plan, el.water, el.habits].forEach(function (x) {
-          ro.observe(x);
-        });
-      }
     }
-
     /* ---- sentence box ---- */
     function read() {
       rd.text = el.say.value;
@@ -258,27 +205,10 @@ export default function mount() {
       read();
       el.say.focus();
     }
-    function seen(li) {
-      var b = el.planBody.getBoundingClientRect(),
-        r = li && li.getBoundingClientRect();
-      return r && r.width && r.bottom > b.top && r.top < b.bottom ? r : null;
-    }
-    function rowOf(id, date) {
-      return el.planBody.querySelector(
-        'li[data-id="' + id + '"][data-date="' + (date || "") + '"]',
-      );
-    }
-    /* where a thing now is on this screen: its row, its day in the strip, or the Week button */
     function landing(id, date) {
-      var row = date && date === viewDay() ? rowOf(id, date) : null,
-        day;
-      if (row) {
-        reveal(row);
-        return { target: row, small: false };
-      }
-      day = date && el.days.querySelector('[data-day="' + date + '"] em');
+      const day = date && el.days.querySelector('[data-day="' + date + '"] em');
       return {
-        target: day || A.$("rail").querySelector('[data-view="week"]'),
+        target: day || el.days,
         small: true,
       };
     }
@@ -315,10 +245,7 @@ export default function mount() {
       res.forEach(function (r) {
         var c = r.kind === "change" && r.choices[r.pick || 0];
         if (c && r.verb === "move") {
-          var was = c.date
-              ? seen(rowOf(c.id, c.date)) || seen(rowOf(c.id, ""))
-              : null,
-            day;
+          var was, day;
           if (!was && c.date) {
             day = el.days.querySelector('[data-day="' + c.date + '"]');
             was = day && day.getBoundingClientRect();
@@ -620,289 +547,6 @@ export default function mount() {
       else if (ui.pour === "pour") glass.set(f, "pour");
       lastFrac = f;
       ui.pour = null;
-    }
-
-    /* ---- plan ---- */
-    var moreQueued = 0,
-      shownDay = null,
-      autoTop = null;
-    /* "2 left from Saturday" when they are all from one day, "3 left from earlier" when not */
-    function lateText(late, t) {
-      var d = late[0].date,
-        one = late.every(function (o) {
-          return o.date === d;
-        }),
-        by = D.diffDays(d, t);
-      return (
-        late.length +
-        " left from " +
-        (!one
-          ? "earlier"
-          : by < 7
-            ? D.DAY_NAMES[D.dow(d)]
-            : D.label(d, null, { plain: true }).replace(/^\w+, /, ""))
-      );
-    }
-    /* How many of the day's things are out of sight in the short panel. A row counts as seen when its words can be read,
-     whatever happens to the space around them, and the line only takes its place when something really is out of sight. */
-    function countMore() {
-      moreQueued = 0;
-      var b = el.planBody,
-        m = el.planMore,
-        n;
-      if (!b || !b.isConnected) return;
-      function unseen() {
-        var box = b.getBoundingClientRect(),
-          top = box.top - 2,
-          bot = box.top + b.clientHeight + 1,
-          c = 0;
-        Array.prototype.forEach.call(
-          b.querySelectorAll(".list:not(.late) > li.item"),
-          function (li) {
-            var x = li.querySelector(".ed") || li,
-              r = x.getBoundingClientRect();
-            if (
-              r.top + r.height * 0.15 < top ||
-              r.bottom - r.height * 0.15 > bot
-            )
-              c++;
-          },
-        );
-        return c;
-      }
-      m.hidden = true;
-      n = unseen();
-      if (n) {
-        m.hidden = false;
-        m.textContent = "0 more";
-        n = unseen();
-        m.textContent = n + " more";
-        m.setAttribute("aria-label", n + " more. Open the whole day");
-      }
-      var edge = b.getBoundingClientRect().top;
-      b.classList.toggle("fits", !n);
-      b.classList.toggle(
-        "end",
-        b.scrollTop + b.clientHeight >= b.scrollHeight - 2,
-      );
-      /* a row cut by the top edge fades; when only its last sliver is left, it is not shown at all */
-      var cut =
-          b.scrollTop > 2
-            ? Array.prototype.map
-                .call(b.querySelectorAll("li, .sub"), function (x) {
-                  return x.getBoundingClientRect();
-                })
-                .filter(function (r) {
-                  return r.height && r.top < edge - 5 && r.bottom > edge + 1;
-                })[0]
-            : null,
-        sliver = !!cut && cut.bottom - edge < cut.height * 0.45;
-      b.classList.toggle("up", !!cut && !sliver);
-      b.style.setProperty(
-        "--hide",
-        sliver ? Math.ceil(cut.bottom - edge) + "px" : "0px",
-      );
-    }
-    /* bring a row into sight inside the panel without moving the page */
-    function reveal(li) {
-      var b = el.planBody,
-        r,
-        box;
-      if (!li || b.scrollHeight <= b.clientHeight + 2) return;
-      r = li.getBoundingClientRect();
-      box = b.getBoundingClientRect();
-      if (r.top < box.top) b.scrollTop -= box.top - r.top + 4;
-      else if (r.bottom > box.top + b.clientHeight - 14)
-        b.scrollTop += r.bottom - (box.top + b.clientHeight) + 18;
-    }
-    function drawPlan() {
-      var t = A.today(),
-        day = viewDay(),
-        isToday = day === t,
-        list = A.occurrences(day),
-        late = isToday ? A.overdue() : [],
-        nm = A.nowMin(),
-        p = A.profile(),
-        open;
-      if (!late.length) ui.lateOpen = false;
-      open = late.length > 0 && !!ui.lateOpen;
-      el.planLate.hidden = !late.length;
-      el.planLate.textContent = open
-        ? "Hide earlier ones"
-        : late.length
-          ? lateText(late, t)
-          : "";
-      el.planLate.setAttribute("aria-expanded", String(open));
-      var doneN = list.filter(function (o) {
-        return o.done;
-      }).length;
-      A.patch(
-        el.planHead,
-        h("h2", { text: isToday ? "Today" : D.label(day, t, { long: true }) }),
-        h(
-          "span.meta",
-          null,
-          list.length ? doneN + " of " + list.length + " done" : "",
-          !isToday
-            ? h("button.link", {
-                type: "button",
-                text: "Back to today",
-                "data-fk": "backtoday",
-                onclick: function () {
-                  ui.day = null;
-                  A.render();
-                },
-              })
-            : null,
-        ),
-      );
-      var kids = [];
-      if (open) {
-        kids.push(
-          h(
-            "div.sub",
-            null,
-            h("h3", { text: "From earlier" }),
-            late.length > 1
-              ? h("button.link", {
-                  type: "button",
-                  text: "Move all to today",
-                  "data-fk": "moveall",
-                  onclick: function () {
-                    var ids = A.overdue().map(function (o) {
-                      return o.item.id;
-                    });
-                    var undo = A.change(function (s) {
-                      ids.forEach(function (id) {
-                        var it = A.findItem(id, s),
-                          by;
-                        if (!it || !it.date) return;
-                        by = D.diffDays(it.date, t);
-                        it.date = t;
-                        if (it.end) it.end = D.addDays(it.end, by);
-                      });
-                    });
-                    A.toast("Moved " + ids.length + " to today", undo);
-                  },
-                })
-              : null,
-          ),
-        );
-        kids.push(
-          h(
-            "ul.list.late",
-            null,
-            late.map(function (o) {
-              return A.itemRow(o, {
-                meta: A.dayButton({
-                  fk: "od-" + o.item.id,
-                  date: o.date,
-                  text: D.label(o.date, t).replace(/^\w+, /, ""),
-                  later: true,
-                  pick: function (d) {
-                    var u = A.act.move(o.item.id, o.date, d);
-                    if (u) A.toast("Moved to " + (d ? A.near(d) : "Later"), u);
-                  },
-                }),
-                extra: h("button.btn.small", {
-                  type: "button",
-                  text: "To today",
-                  "aria-label": "Move to today: " + o.item.title,
-                  "data-fk": "mv-" + o.item.id,
-                  onclick: function () {
-                    A.toast("Moved to today", A.act.move(o.item.id, o.date, t));
-                  },
-                }),
-              });
-            }),
-          ),
-        );
-        kids.push(h("div.sub", null, h("h3", { text: "Today" })));
-      }
-      if (list.length) {
-        var rows = [],
-          marked =
-            !isToday ||
-            !list.some(function (o) {
-              return A.timeOn(o.item, day) != null;
-            });
-        list.forEach(function (o) {
-          var it = o.item,
-            tm = A.timeOn(it, day);
-          if (!marked && tm != null && tm > nm) {
-            rows.push(nowRow(nm, p));
-            marked = true;
-          } else if (!marked && tm == null && !(it.end && day !== it.date)) {
-            rows.push(nowRow(nm, p));
-            marked = true;
-          }
-          var live =
-            isToday &&
-            tm != null &&
-            it.dur &&
-            tm <= nm &&
-            nm < tm + it.dur &&
-            !o.done;
-          rows.push(A.itemRow(o, { cls: live ? "live" : "" }));
-        });
-        if (!marked) rows.push(nowRow(nm, p));
-        kids.push(h("ul.list", null, rows));
-      } else {
-        kids.push(
-          h(
-            "div.empty",
-            null,
-            h("p", {
-              text: isToday ? "Nothing planned yet." : "Nothing planned.",
-            }),
-            h(
-              "div.examples",
-              null,
-              EXAMPLES.map(function (x) {
-                return h("button.example", {
-                  type: "button",
-                  text: x,
-                  onclick: function () {
-                    fill(x);
-                  },
-                });
-              }),
-            ),
-          ),
-        );
-      }
-      A.patch(el.planBody, kids);
-      countMore();
-      /* the panel stays at "now", so what is next is what shows, until the person scrolls it */
-      var key = day + "|" + (root && root.isConnected),
-        line = open ? null : el.planBody.querySelector(".nowline");
-      if (
-        shownDay !== key ||
-        autoTop === null ||
-        (Math.abs(el.planBody.scrollTop - autoTop) < 2 && !A.editing() && !open)
-      ) {
-        shownDay = key;
-        el.planBody.scrollTop = line
-          ? Math.max(
-              0,
-              line.getBoundingClientRect().top -
-                el.planBody.getBoundingClientRect().top +
-                el.planBody.scrollTop +
-                3,
-            )
-          : 0;
-        autoTop = el.planBody.scrollTop;
-        countMore();
-      }
-    }
-    function nowRow(nm, p) {
-      return h(
-        "li.nowline",
-        { key: "now", "aria-label": "Now, " + D.fmtTime(nm, p.clock) },
-        h("span", { text: "Now" }),
-        h("i"),
-        h("time", { text: D.fmtTime(nm, p.clock) }),
-      );
     }
 
     /* ---- habits and focus tiles ---- */
@@ -1255,8 +899,7 @@ export default function mount() {
                 D.label(d, null, { long: true, plain: true }) +
                 (name ? " \u00b7 " + name : ""),
               onclick: function () {
-                ui.day = d === t ? null : d;
-                A.render();
+                A.openDay(d);
               },
             },
             h(
@@ -1283,76 +926,7 @@ export default function mount() {
       );
     }
     function drawTop() {
-      var now = new Date(),
-        hr = Math.floor(minuteAt(now.getTime()) / 60),
-        name = A.profile().name.trim();
-      var parts = D.parts(A.today());
-      el.date.textContent =
-        D.DAY_NAMES[D.dow(A.today())] +
-        ", " +
-        D.MONTH_NAMES[parts.m - 1] +
-        " " +
-        parts.d;
-      A.patch(
-        el.hi,
-        "Good " +
-          (hr < 5
-            ? "evening"
-            : hr < 12
-              ? "morning"
-              : hr < 18
-                ? "afternoon"
-                : "evening") +
-          (name ? ", " : ""),
-        name
-          ? A.edit({
-              key: "name",
-              text: name,
-              value: name,
-              label: "Your name",
-              title: "Change your name",
-              max: 60,
-              cls: "ename",
-              save: function (v) {
-                A.toast(
-                  v ? "Hello, " + v : "Name removed",
-                  A.change(function (s) {
-                    s.profile.name = v;
-                  }),
-                );
-              },
-            })
-          : null,
-      );
-      document.body.setAttribute(
-        "data-part",
-        hr >= 5 && hr < 12
-          ? "morning"
-          : hr >= 12 && hr < 18
-            ? "afternoon"
-            : "evening",
-      );
-      var small = document.documentElement.classList.contains("phone");
-      /* a long name makes the line smaller, never cut off */
-      if (!A.editing()) {
-        el.hi.style.fontSize = "";
-        for (
-          var i = 0;
-          !small && i < 4 && el.hi.scrollWidth > el.hi.clientWidth + 1;
-          i++
-        )
-          el.hi.style.fontSize =
-            Math.max(
-              22,
-              Math.floor(
-                parseFloat(getComputedStyle(el.hi).fontSize) *
-                  Math.min(
-                    0.94,
-                    (el.hi.clientWidth / el.hi.scrollWidth) * 0.98,
-                  ),
-              ),
-            ) + "px";
-      }
+      const small = host.root.classList.contains("phone");
       el.say.placeholder =
         ui.day && ui.day !== A.today()
           ? "Add to " + D.label(ui.day, A.today(), { long: !small })
@@ -1362,13 +936,14 @@ export default function mount() {
     }
 
     A.views.today = {
+      stopVoice: () => recog?.abort(),
       render: function (box) {
         if (!root) mount();
         if (ui.day && ui.day < A.today()) ui.day = null;
         if (root.parentNode !== box) {
           box.replaceChildren(root);
           lastFrac = null;
-          shownDay = null;
+
           sizing = false;
           if (!el.say.value.trim()) {
             saying = false;
@@ -1376,7 +951,7 @@ export default function mount() {
           }
         }
         drawTop();
-        drawPlan();
+
         drawWorkout();
         drawWater();
         drawHabits();
@@ -1386,7 +961,6 @@ export default function mount() {
       },
       minute: function () {
         drawTop();
-        drawPlan();
       },
       reset: function () {
         if (root) {

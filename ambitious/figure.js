@@ -7,15 +7,15 @@ import image6 from "./assets/front-large-lit.webp";
 import image7 from "./assets/back-large.webp";
 import image8 from "./assets/back-large-lit.webp";
 import { svg } from "./svg.js";
-export default function mount() {
+export default function mount(host) {
   /* The body: a dark figure, and the same figure lit in the look's color inside the trained muscles only.
    Drawn once, then only its light changes, so nothing jumps when a screen is redrawn. */
   (function () {
     "use strict";
-    var A = window.WP.app,
+    var A = host.WP.app,
       h = A.h,
-      T = window.WP.train,
-      BODY = window.BODY,
+      T = host.WP.train,
+      BODY = host.BODY,
       uid = 0;
     var PICS = {
       front: [image1, image2],

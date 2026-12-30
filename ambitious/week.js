@@ -1,8 +1,8 @@
-export default function mount() {
+export default function mount(host) {
   /* Week: seven day columns, an hour view or a month, the Later list, the week in numbers, drag, and search. */
   (function () {
     "use strict";
-    var WP = window.WP,
+    var WP = host.WP,
       A = WP.app,
       h = A.h,
       icon = A.icon,
@@ -79,7 +79,7 @@ export default function mount() {
       return ui.month || D.startOfMonth(A.today());
     }
     function phone() {
-      return document.documentElement.classList.contains("phone");
+      return host.root.classList.contains("phone");
     }
     function fmt(m) {
       return D.fmtTime(m, A.profile().clock);
@@ -94,7 +94,7 @@ export default function mount() {
       drag = null;
       if (!st) return;
       clearTimeout(st.timer);
-      clearInterval(st.roll);
+      host.stop(st.roll);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", finishDrag);
@@ -103,7 +103,7 @@ export default function mount() {
       if (st.drop) st.drop.classList.remove("over");
       st.node.classList.remove("dragging", "sizing");
       st.node._keepStyle = false;
-      document.body.classList.remove("is-dragging", "is-sizing");
+      host.root.classList.remove("is-dragging", "is-sizing");
       return st;
     }
     function beginDrag(st) {
@@ -113,7 +113,7 @@ export default function mount() {
       if (st.size) {
         st.node.classList.add("sizing");
         st.node._keepStyle = true;
-        document.body.classList.add("is-sizing");
+        host.root.classList.add("is-sizing");
         return;
       }
       var r = st.node.getBoundingClientRect();
@@ -129,9 +129,9 @@ export default function mount() {
         "px;height:" +
         (st.hour ? "auto" : r.height + "px") +
         ";";
-      document.body.appendChild(st.ghost);
+      host.root.appendChild(st.ghost);
       st.node.classList.add("dragging");
-      document.body.classList.add("is-dragging");
+      host.root.classList.add("is-dragging");
     }
     function perMin(col) {
       return col.getBoundingClientRect().height / 1440;
@@ -145,7 +145,7 @@ export default function mount() {
         r,
         head,
         by;
-      clearInterval(st.roll);
+      host.stop(st.roll);
       st.roll = 0;
       if (!sc) return;
       r = sc.getBoundingClientRect();
@@ -178,7 +178,7 @@ export default function mount() {
         st.since = Date.now();
       }
       if (by)
-        st.roll = setInterval(function () {
+        st.roll = host.interval(function () {
           if (Date.now() - st.since < 260) return;
           var was = sc.scrollTop;
           sc.scrollTop += by;
@@ -366,15 +366,16 @@ export default function mount() {
             }
           }, 330);
         }
-        window.addEventListener("pointermove", onMove);
-        window.addEventListener("pointerup", onUp);
-        window.addEventListener("pointercancel", finishDrag);
+        host.listen(window, "pointermove", onMove);
+        host.listen(window, "pointerup", onUp);
+        host.listen(window, "pointercancel", finishDrag);
       };
     }
     function noMenu(e) {
       if (drag && drag.touch) e.preventDefault();
     }
-    document.addEventListener(
+    host.listen(
+      document,
       "touchmove",
       function (e) {
         if (drag && (drag.on || drag.size)) e.preventDefault();
@@ -1538,7 +1539,7 @@ export default function mount() {
               "div.bar",
               null,
               h(
-                "h1.title.fadein",
+                "h2.title.fadein",
                 null,
                 searching
                   ? "Search"
@@ -1616,6 +1617,12 @@ export default function mount() {
                   });
                 }),
               ),
+              h("button.btn", {
+                type: "button",
+                text: "Add event",
+                onclick: () =>
+                  A.createEvent(isNow ? t : month ? monthStart() : start),
+              }),
               h("label.searchbox.fadein", null, icon("search"), search),
             ),
             h(

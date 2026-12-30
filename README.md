@@ -6,26 +6,26 @@ A single-owner scheduler for planning the day, tracking focus and keeping comple
 
 [Phone screenshot](docs/mobile.png) · [Architecture](ARCHITECTURE.md) · [CSV and Dot](CSV-SCHEMA.md) · [Deployment](DEPLOYMENT.md) · [Verification](PROGRESS.md)
 
-## Ambitious Planner
+## Planning and routines
 
-Open **Ambitious Planner** in the sidebar. The name on the welcome screen is optional. Use **Tracker** in the top bar to return. **Tasks on** includes Tracker work in the plan and search. Change a date, time, title, note or checklist there, or check and reopen a task. Tracker retains its deadlines, recurrence, timers and archive rules. Use **Tasks off** to work on planner entries alone.
+Use **Today** for your next task, a sentence or voice entry, the daily schedule and routine controls. **All tasks** searches work, events and repeating entries. **Planner** shows them together by day. Select a task from Calendar to edit it with the same fields used everywhere else.
 
 | Screen | Tools |
 | --- | --- |
 | Today | Type multiple items or changes in a sentence, preview them, or use voice input in a supported browser. Track glasses of water, habits, workouts and focus. Browse the next two weeks. |
-| Week | List, hour grid, month, Later, drag and resize, search across sections, summary, multi-day events and repeating series with exceptions. |
+| Calendar | Add event, list, hour grid, month, Later, drag and resize, search across sections, summary, multi-day events and repeating series with exceptions. |
 | Goals | Annual overview, reasons, target amounts, steps, months, habit links and progress. |
 | Habits | Choose weekdays, mark past dates, check streaks and review water history. |
 | Workout | Routines, custom exercises, weekly scheduling, muscle maps, set logging, rest timers, history and personal bests. |
-| Focus | Adjustable countdowns, linked items, pause, resume, chime, session log and totals. These sessions stay in the planner. Use Tracker's task timer for CSV time logs. |
+| Focus timer | Task stopwatch with CSV time logs, or a countdown with presets, task selection, pause, resume, chime and a private session log. |
 | Journal | Daily notes and moods, earlier entries and search. |
 | Settings | Name, clock, first weekday, units, targets, reminders, JSON backup and restore, calendar import and export, reset. |
 
-New entries sync privately as planner records. To make a separate task for automatic scheduling and CSV archival, open an item and choose **Copy to Tracker**, review the draft and save. Existing Tracker tasks already appear without copying. Planner backups exclude linked tasks. Calendar exports include visible dated work. Keep both files private.
+Plain single tasks entered in a sentence use the first group and the normal scheduling, completion and CSV archive workflow. **Calendar → Add event** supports multi-day events and custom repetition. Calendar imports, repeating series, broad time-of-day entries and previous planner records retain their own dates and history. They sync with personal records and do not generate CSV tasks. Calendar exports include dated work. Keep exported files private.
 
-Press **Ctrl+K** inside the planner for quick entry, **1–7** for screens, **/** for search and **Ctrl+Z** for the visible Undo action. Speech recognition depends on the browser and may use its online speech service. Planner reminders require an open planner session and notification permission. Tracker task push works independently.
+Press **Ctrl+K** for quick entry, **1–7** for Today, Calendar, Goals, Habits, Workout, countdown and Journal, **/** for search and **Ctrl+Z** for the visible Undo action. Speech recognition depends on the browser and may use its online speech service. Event reminders require an open Tracker session and notification permission. Task push works independently.
 
-To move data from the standalone planner, download its JSON backup and load it from planner Settings. Review the replacement prompt first. This replaces planner records across devices and leaves the task register intact. [Asset credits and licenses](public/planner-credits.txt).
+Existing synced records load automatically. To import from a standalone file, download its JSON backup and load it in **Settings**. Review the replacement prompt first. This replaces personal records across devices and leaves the task register intact. [Asset credits and licenses](public/planner-credits.txt).
 
 ## Run locally
 
@@ -41,7 +41,7 @@ Open http://127.0.0.1:5173/ exactly. The API accepts that loopback origin only. 
 
 - **Today** shows the next block, today's progress, upcoming deadlines and review. Use the circle beside a task to complete it. Select the title to edit.
 - **All tasks** searches notes, labels and projects. Filter by group or status and sort by deadline, priority, duration or creation time.
-- **Planner** explains each choice. Adjust order with arrows, drag a task onto a time, or use the editor for an exact date and lock. Regenerate replans unlocked work from now. **Calendar** gives a rolling week and deadline list.
+- **Planner** explains each choice. Adjust order with arrows, drag a task onto a time, or use the editor for an exact date and lock. Regenerate replans unlocked work from now. **Calendar** includes a deadline list below the calendar.
 - **Focus timer** handles start, pause, resume, stop and manual entries. It uses device timestamps. Keep device clocks accurate.
 - **Projects & groups** manages categories. Configure the timetable, daily anchors and notification preferences in **Settings**. Enter class hours and free periods as HH:MM-HH:MM, select Set hours, then Save changes. **Notifications** works as an inbox even if push permission is denied.
 - **Local history** opens the separate loopback dashboard when the companion history command is running. The hosted app cannot query its data.

@@ -3,7 +3,7 @@ export default function mount(host) {
 
   (function () {
     "use strict";
-    var WP = (window.WP = window.WP || {});
+    var WP = (host.WP = host.WP || {});
     var D = WP.dates;
     var VERSION = 1;
     var state = null,
@@ -40,7 +40,7 @@ export default function mount(host) {
         v: VERSION,
         profile: {
           name: "",
-          setup: false,
+          setup: true,
           unit: d.unit,
           target: d.unit === "oz" ? 64 * WP.parse.OZ : 2000,
           weekStart: d.weekStart,
@@ -370,10 +370,6 @@ export default function mount(host) {
         state = normalize(data);
         overlay(host.tasks());
         emit("remote");
-        if (!state.profile.setup) {
-          WP.app.forget();
-          WP.welcome();
-        } else if (!document.getElementById("welcome").hidden) WP.app.begin();
       },
       refreshTasks: function () {
         overlay(host.tasks());

@@ -46,7 +46,7 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil(
     (async () => {
       const planner = event.notification.data?.planner === true;
-      const url = scope + (planner ? "#Ambitious%20Planner" : "#Notifications");
+      const url = scope + (planner ? "#Today" : "#Notifications");
       for (const client of await self.clients.matchAll({ type: "window" })) {
         if (client.url.startsWith(scope)) {
           client.postMessage(planner ? "open-planner" : "open-reminders");

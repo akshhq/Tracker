@@ -1,5 +1,5 @@
 import { minuteAt } from "../core/plan";
-export default function mount() {
+export default function mount(host) {
   /* The sentence box can change things too: "move gym to 7", "push lunch with Sam to friday 1pm", "gym done",
    "cancel dentist", "rename call Mike to call Mike and Ana". This file only works out what was meant and which
    thing it is about. It returns null when nothing in the plan matches, and then the words are added as usual. */
@@ -9,7 +9,7 @@ export default function mount() {
       root.WP.mend,
       root.WP.parse,
     );
-  })(window, function (D, M, P) {
+  })(host, function (D, M, P) {
     "use strict";
     var FILL =
       /^(?:my|the|a|an|and|with|that|this|our|appointment|appt|task|item|event|thing|one)$/i;

@@ -1,8 +1,8 @@
-export default function mount() {
+export default function mount(host) {
   /* Goals, Habits, Focus, Journal, Settings and the first run. */
   (function () {
     "use strict";
-    var WP = window.WP,
+    var WP = host.WP,
       A = WP.app,
       h = A.h,
       icon = A.icon,
@@ -34,7 +34,7 @@ export default function mount() {
       return h(
         "div.bar",
         null,
-        h("h1.title.fadein", { text: title, dir: "auto" }),
+        h("h2.title.fadein", { text: title, dir: "auto" }),
         extra || null,
       );
     }
@@ -733,7 +733,7 @@ export default function mount() {
         var add = h("input.field", {
           type: "text",
           value: goalDraft,
-          placeholder: document.documentElement.classList.contains("phone")
+          placeholder: host.root.classList.contains("phone")
             ? "Like: read 12 books"
             : "Add a goal, like: read 12 books",
           "aria-label": "Add a goal",
@@ -1251,7 +1251,7 @@ export default function mount() {
                 icon("left"),
               ),
               h("span", {
-                text: document.documentElement.classList.contains("phone")
+                text: host.root.classList.contains("phone")
                   ? D.label(pickd, t)
                   : D.label(pickd, t, { long: true }),
               }),
@@ -1306,7 +1306,7 @@ export default function mount() {
           h(
             "div.pageview.habitsview",
             null,
-            bar("Habits"),
+
             h(
               "div.two",
               null,
@@ -1618,7 +1618,7 @@ export default function mount() {
           h(
             "div.pageview.focusview",
             null,
-            bar("Focus"),
+
             h(
               "div.two",
               null,
@@ -1862,7 +1862,7 @@ export default function mount() {
     }
     function grow(el) {
       if (!el) return;
-      if (!document.documentElement.classList.contains("phone")) {
+      if (!host.root.classList.contains("phone")) {
         if (el.style.height) el.style.height = "";
         return;
       }
@@ -1901,7 +1901,8 @@ export default function mount() {
           "This day was also written in another tab. Both sets of words are kept.",
         );
     }
-    window.addEventListener("pagehide", jFlush);
+    A.flushJournal = jFlush;
+    host.listen(window, "pagehide", jFlush);
     A.views.journal = {
       render: function (box) {
         var t = A.today(),
@@ -1990,7 +1991,7 @@ export default function mount() {
           h(
             "div.pageview.journalview",
             null,
-            bar("Journal"),
+
             h(
               "div.two",
               null,
@@ -2314,10 +2315,10 @@ export default function mount() {
             {
               key: "erase",
               role: "alertdialog",
-              "aria-label": "Erase everything",
+              "aria-label": "Erase personal records",
             },
             h("p", {
-              text: "Erase this planner across your devices, including its plan, goals, habits, workouts, water, focus time and journal?",
+              text: "Erase events, goals, habits, workouts, water, countdowns and journal entries across devices? Your tasks and task sessions will stay intact.",
             }),
             h(
               "div.row-actions",
@@ -2331,11 +2332,11 @@ export default function mount() {
                   confirmErase = false;
                   A.forget();
                   S.erase();
-                  A.$("app").hidden = true;
-                  WP.welcome();
-                  A.toast("Everything erased", function () {
+                  A.views.today.reset();
+                  A.views.workout.reset();
+                  A.toast("Personal records erased", function () {
                     S.importText(before);
-                    A.begin();
+                    A.redraw();
                   });
                 },
               }),
@@ -2356,7 +2357,7 @@ export default function mount() {
             { key: "load", role: "alertdialog", "aria-label": "Load backup" },
             h("p", {
               text:
-                "Replace this planner across all your devices with the backup \u201c" +
+                "Replace personal records across devices with the backup \u201c" +
                 pendingBackup.name +
                 "\u201d?",
             }),
@@ -2403,7 +2404,7 @@ export default function mount() {
               "data-fk": "s-save",
               onclick: function () {
                 A.download(
-                  "ambitious-planner-backup-" + A.today() + ".json",
+                  "tracker-routines-" + A.today() + ".json",
                   S.exportText(),
                   "application/json",
                 );
@@ -2457,7 +2458,7 @@ export default function mount() {
                   return;
                 }
                 A.download(
-                  "ambitious-planner-" + A.today() + ".ics",
+                  "tracker-calendar-" + A.today() + ".ics",
                   WP.ics.buildICS(items),
                   "text/calendar",
                 );
@@ -2479,7 +2480,7 @@ export default function mount() {
                 },
               },
               icon("trash"),
-              "Erase everything",
+              "Erase personal records",
             ),
           );
         A.patch(
@@ -2487,7 +2488,7 @@ export default function mount() {
           h(
             "div.pageview.settingsview",
             null,
-            bar("Settings"),
+
             h(
               "div.set-grid",
               null,
@@ -2613,7 +2614,7 @@ export default function mount() {
                 remind,
                 h("p.help", {
                   text: canNotify
-                    ? "Only works while Tracker has this planner open."
+                    ? "Event reminders need an open Tracker tab. Task reminders use system push."
                     : "This browser cannot show notifications.",
                 }),
                 noteLine ? h("p.help.warn", { text: noteLine }) : null,
@@ -2623,7 +2624,7 @@ export default function mount() {
                 { "aria-label": "Your data" },
                 h("h2", { text: "Your data" }),
                 h("p.help", {
-                  text: "Synced privately with Tracker. Backups and erase apply to this planner only. Linked Tracker tasks are managed separately.",
+                  text: "Backup and restore cover events, goals, routines, workouts, countdowns and journal entries. Tasks and their recorded time stay in your task history.",
                 }),
                 data,
               ),
@@ -2731,84 +2732,5 @@ export default function mount() {
         added ? undo : null,
       );
     }
-
-    /* ================= First run ================= */
-    WP.welcome = function () {
-      var box = A.$("welcome"),
-        d = S.get().profile,
-        data = A.kept("setup") || { name: "" },
-        field;
-      A.$("app").hidden = true;
-      box.hidden = false;
-      ui.day =
-        ui.week =
-        ui.month =
-        ui.goalOpen =
-        ui.journalDay =
-        ui.habitEdit =
-        ui.waterDay =
-          null;
-      ui.query = ui.journalQuery = "";
-      ui.weekMode = d.weekView;
-      ui.focusLen = d.lengths[1];
-      A.views.today.reset();
-      A.views.workout.reset();
-      ui.hourDay = null;
-      ui.view = "today";
-      field = h("input.field.big", {
-        type: "text",
-        value: data.name,
-        "aria-label": "Your first name",
-        placeholder: "First name (optional)",
-        maxlength: 60,
-        autocomplete: "given-name",
-        dir: "auto",
-        enterkeyhint: "done",
-        oninput: function () {
-          data.name = field.value;
-          A.keep("setup", data);
-        },
-      });
-      box.replaceChildren(
-        h(
-          "form.welcome-box.glass.lens",
-          {
-            "aria-label": "Set up",
-            onsubmit: function (e) {
-              e.preventDefault();
-              A.keep("setup", null);
-              S.change(
-                function (s) {
-                  s.profile.setup = true;
-                  s.profile.name = field.value.trim().slice(0, 60);
-                },
-                { silent: true },
-              );
-              A.begin();
-              A.jumpToAsk();
-            },
-          },
-          h(
-            "div.welcome-body",
-            null,
-            h("h1", { text: "What\u2019s your name?" }),
-            field,
-            h("p.help", {
-              text: "Your planner syncs across signed-in devices. Tracker tasks appear alongside your plans. You can load an existing backup in Settings.",
-            }),
-          ),
-          h(
-            "div.welcome-foot",
-            null,
-            h("span.grow"),
-            h("button.btn.solid", { type: "submit", text: "Start" }),
-          ),
-        ),
-      );
-      WP.glass.refresh();
-      setTimeout(function () {
-        field.focus();
-      }, 30);
-    };
   })();
 }

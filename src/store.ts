@@ -57,12 +57,13 @@ const request = async (path: string, body?: unknown) => {
   return response.json();
 };
 export const signIn = async () => {
-  if (location.hash === "#Ambitious%20Planner")
-    sessionStorage.setItem("openPlanner", "1");
-  else sessionStorage.removeItem("openPlanner");
-  if (location.hash === "#Notifications")
-    sessionStorage.setItem("openInbox", "1");
-  else sessionStorage.removeItem("openInbox");
+  if (
+    /^#(Today|All%20tasks|Calendar|Planner|Goals|Habits|Workout|Focus%20timer|Journal|Notifications|Projects%20%26%20groups|Settings)$/.test(
+      location.hash,
+    )
+  )
+    sessionStorage.setItem("trackerPage", location.hash);
+  else sessionStorage.removeItem("trackerPage");
   const key = crypto.randomUUID() + crypto.randomUUID();
   sessionStorage.setItem("handoff", key);
   const digest = await crypto.subtle.digest(
@@ -215,7 +216,7 @@ export function discard() {
 export function logout() {
   return enqueue(async () => {
     if (JSON.parse(localStorage.getItem(plannerKey) || "null")?.pending)
-      throw Error("Sync Ambitious Planner before signing out.");
+      throw Error("Sync routines and events before signing out.");
     if (current?.queue.length)
       throw Error("Resolve pending changes before signing out.");
     try {
@@ -249,15 +250,12 @@ export function boot(update: () => void) {
     const ticket = params.get("ticket");
     login = !dev;
     if (ticket) {
-      const inbox = sessionStorage.getItem("openInbox") === "1";
-      const planner = sessionStorage.getItem("openPlanner") === "1";
-      sessionStorage.removeItem("openPlanner");
-      sessionStorage.removeItem("openInbox");
+      const page = sessionStorage.getItem("trackerPage");
+      sessionStorage.removeItem("trackerPage");
       history.replaceState(
         null,
         "",
-        location.pathname +
-          (inbox ? "#Notifications" : planner ? "#Ambitious%20Planner" : ""),
+        location.pathname + (page?.startsWith("#") ? page : ""),
       );
       const key = sessionStorage.getItem("handoff");
       sessionStorage.removeItem("handoff");

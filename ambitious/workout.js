@@ -1,9 +1,9 @@
-export default function mount() {
+export default function mount(host) {
   /* Workout: today's exercises and sets with last time beside them, the rest timer, the body that lights up,
    the week, the bests and every workout before. The rules are in train.js. */
   (function () {
     "use strict";
-    var WP = window.WP,
+    var WP = host.WP,
       A = WP.app,
       h = A.h,
       icon = A.icon,
@@ -903,8 +903,8 @@ export default function mount() {
           text: name,
           style: "left:" + (x - 20) + "px;top:" + (y - 18) + "px",
         });
-        document.body.appendChild(ghost);
-        document.body.classList.add("is-dragging");
+        host.root.appendChild(ghost);
+        host.root.classList.add("is-dragging");
         node.classList.add("dragging");
       }
       function stop() {
@@ -916,7 +916,7 @@ export default function mount() {
         if (ghost) ghost.remove();
         if (over) over.classList.remove("over");
         node.classList.remove("dragging");
-        document.body.classList.remove("is-dragging");
+        host.root.classList.remove("is-dragging");
       }
       function still(ev) {
         if (on) ev.preventDefault();
@@ -956,10 +956,10 @@ export default function mount() {
         }, 60);
         if (o) drop(o);
       }
-      window.addEventListener("pointermove", mv);
-      window.addEventListener("pointerup", up);
-      window.addEventListener("pointercancel", stop);
-      document.addEventListener("touchmove", still, { passive: false });
+      host.listen(window, "pointermove", mv);
+      host.listen(window, "pointerup", up);
+      host.listen(window, "pointercancel", stop);
+      host.listen(document, "touchmove", still, { passive: false });
     }
 
     /* ---- small windows ---- */
@@ -1608,7 +1608,7 @@ export default function mount() {
         }),
       );
     }
-    setInterval(function () {
+    host.interval(function () {
       var t = W().timer,
         n,
         el,
@@ -2049,7 +2049,7 @@ export default function mount() {
               "div.bar",
               { key: "bar" },
               h(
-                "h1.title.fadein",
+                "h2.title.fadein",
                 { key: "t" },
                 empty
                   ? name

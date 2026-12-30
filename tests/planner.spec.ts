@@ -1,22 +1,19 @@
 import { test, expect, type Page } from "@playwright/test";
 import { defaults } from "../worker/defaults";
-const planner = (page: Page) =>
-  page.frameLocator('iframe[title="Ambitious Planner"]');
 const enter = async (page: Page) => {
-  await page.goto("/#Ambitious%20Planner");
-  const f = planner(page);
+  await page.goto("/#Today");
+  const f = page;
   await expect(page.getByRole("button", { name: "Synced" })).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(0);
   return f;
 };
-test("planner screens, private sync, offline recovery and conflict", async ({
+test("integrated tools, private sync, offline recovery and conflict", async ({
   page,
   browser,
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const f = await enter(page);
-  await f.getByLabel("Your first name").fill("Sample");
-  await f.getByRole("button", { name: "Start", exact: true }).click();
   const say = f.getByLabel("Type your day in one sentence");
   await say.fill(
     "Read notes tomorrow at 7 pm and stretch every Monday at 9 am",
@@ -26,9 +23,35 @@ test("planner screens, private sync, offline recovery and conflict", async ({
   await page.screenshot({ path: "output/playwright/ambitious.png" });
   const nav = async (name: string) =>
     f.locator("nav").getByRole("button", { name, exact: true }).click();
-  await nav("Week");
+  await nav("All tasks");
+  await expect(
+    page.getByRole("button", { name: /Edit Read notes/i }),
+  ).toBeVisible();
+  await page.getByLabel("Search tasks").fill("stretch");
+  await expect(
+    page.locator(".taskName").filter({ hasText: /stretch/i }),
+  ).toHaveCount(1);
+  await page.getByLabel("Search tasks").clear();
+  await nav("Calendar");
+  await page.screenshot({ path: "output/playwright/calendar.png" });
   for (const name of ["Hours", "Month", "List"])
     await f.getByRole("button", { name, exact: true }).click();
+  await f.getByRole("button", { name: "Add event", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "New event" });
+  await dialog.getByLabel("What it is").fill("Studio rehearsal");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await nav("Today");
+  const rehearsal = page
+    .locator(".taskName")
+    .filter({ hasText: "Studio rehearsal" });
+  await expect(rehearsal).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "Complete Studio rehearsal", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Reopen Studio rehearsal", exact: true })
+    .click();
+  await expect(rehearsal).toHaveCount(1);
   await nav("Goals");
   const goal = f.getByLabel("Add a goal", { exact: true });
   await goal.fill("Finish the course");
@@ -42,7 +65,8 @@ test("planner screens, private sync, offline recovery and conflict", async ({
   await log.fill("bench 50 kg x 5");
   await log.press("Enter");
   await page.screenshot({ path: "output/playwright/ambitious-workout.png" });
-  await nav("Focus");
+  await nav("Focus timer");
+  await f.getByRole("button", { name: "Countdown", exact: true }).click();
   await f
     .getByRole("button", { name: /^Start/ })
     .first()
@@ -63,7 +87,7 @@ test("planner screens, private sync, offline recovery and conflict", async ({
     .poll(async () => JSON.stringify((await state())?.journal))
     .toContain("Synthetic entry");
   const saved = await state();
-  expect(saved.items.length).toBeGreaterThanOrEqual(2);
+  expect(saved.items.length).toBe(2);
   expect(saved.items.some((t: { repeat: unknown }) => !!t.repeat)).toBeTruthy();
   expect(saved.goals.length).toBe(1);
   expect(saved.habits.length).toBe(1);
@@ -129,11 +153,11 @@ test("planner screens, private sync, offline recovery and conflict", async ({
     await other.screenshot({ path: "output/playwright/ambitious-mobile.png" });
     await other.context().setOffline(true);
     const input = mobile.getByLabel("Type your day in one sentence");
-    await input.fill("Sketch tomorrow");
+    await input.fill("Sketch every Friday");
     await input.press("Enter");
     await expect(other.getByText(/Offline · Saved here/)).toBeVisible();
     await nav("Today");
-    await say.fill("Print handouts tomorrow");
+    await say.fill("Print handouts every Sunday");
     await say.press("Enter");
     await expect
       .poll(async () => JSON.stringify(await state()))
@@ -148,7 +172,7 @@ test("planner screens, private sync, offline recovery and conflict", async ({
   } finally {
     await other.close();
   }
-  await nav("Week");
+  await nav("Calendar");
   const search = f.getByLabel(
     "Search plan, goals, habits, workouts and journal",
   );
@@ -170,17 +194,26 @@ test("planner screens, private sync, offline recovery and conflict", async ({
     .getByRole("checkbox", { name: /Mark not done: Refine onboarding/ })
     .click();
   await expect.poll(linkedStatus).toBe("pending");
+  await search.fill("Read notes");
+  await f
+    .locator("button.result")
+    .filter({ hasText: /Read notes/i })
+    .click();
+  await expect(
+    page.getByRole("dialog").getByLabel("Title", { exact: true }),
+  ).toHaveValue(/Read notes/i);
+  await page.keyboard.press("Escape");
   await search.fill("Print handouts");
   await f
     .locator("button.result")
     .filter({ hasText: /Print handouts/i })
     .click();
-  await f.getByRole("button", { name: "Copy to Tracker" }).click();
+  await expect(f.getByText("Copy to Tracker")).toHaveCount(0);
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test("built planner opens under the installed subpath offline with CSP", async ({
+test("built workspace opens under the installed subpath offline with CSP", async ({
   page,
   context,
 }) => {
@@ -197,7 +230,7 @@ test("built planner opens under the installed subpath offline with CSP", async (
     )
       violations.push(msg.text().slice(0, 110));
   });
-  await page.goto(base + "#Ambitious%20Planner");
+  await page.goto(base + "#Today");
   await expect(page.getByText("Continue with Google")).toBeVisible();
   await page.evaluate(async (settings) => {
     await navigator.serviceWorker.ready;
@@ -229,9 +262,7 @@ test("built planner opens under the installed subpath offline with CSP", async (
   }, defaults());
   await context.setOffline(true);
   await page.reload();
-  const f = planner(page);
-  await f.getByLabel("Your first name").fill("Offline");
-  await f.getByRole("button", { name: "Start", exact: true }).click();
+  const f = page;
   await f
     .getByLabel("Type your day in one sentence")
     .fill("Read tomorrow at noon");
@@ -239,6 +270,8 @@ test("built planner opens under the installed subpath offline with CSP", async (
   await f.locator("nav").getByText("Workout").click();
   await expect(f.getByLabel("Log a set")).toBeVisible();
   await page.reload();
+  await expect(f.getByLabel("Log a set")).toBeVisible();
+  await f.locator("nav").getByText("Today").click();
   await expect(f.getByLabel("Type your day in one sentence")).toBeVisible();
   expect(violations).toEqual([]);
 });

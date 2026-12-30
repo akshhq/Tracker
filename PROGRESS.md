@@ -1,6 +1,12 @@
 # Progress · 30 December 2026
 
-## Ambitious Planner
+## Unified workspace
+
+Replaced the secondary document, toolbar and onboarding with Tracker routes and one workspace. Today combines quick entry, routines and a timeline. Calendar uses the task editor and includes event creation, search, hours and month views. The daily planner, All tasks, countdown, stopwatch and personal settings reuse existing data. Plain one-off entries use task revisions and the archive workflow. Existing series and calendar records keep the private sync format. No changes to D1, the Worker or the companion are needed for this release.
+
+Used Node 24 on Windows in a clean directory. Ran `npm ci`, `npx playwright install chromium`, Prettier, `npm run verify` and `npm run worker:check` with metrics disabled and the example Worker configuration. The local checks passed 13 TypeScript, 10 Python and 8 Chromium tests plus Miniflare. Reviewed synthetic phone and desktop screenshots. Tested quick entry through All tasks and Calendar, event creation through Today, completion and reopening, conflict recovery, an offline subpath reload, calendar files, backups and archival.
+
+## Earlier planner import
 
 Integrated the supplied planner as a second Vite entry inside the locked Tracker workspace. Ported all eight screens, local assets, text and voice controls, dates, workouts, timers, reminders, backups and calendar tools. Added task projection, explicit task drafts, a private planner API, offline revisions, retries and conflict resolution. No owner profile, journal, real task or device state is included in the public build.
 

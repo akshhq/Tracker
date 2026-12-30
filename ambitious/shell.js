@@ -4,7 +4,7 @@ export default function mount(host) {
    plan, the focus timer and reminders. Each screen lives in today.js, week.js and more.js. */
   (function () {
     "use strict";
-    var WP = window.WP,
+    var WP = host.WP,
       D = WP.dates,
       S = WP.store,
       P = WP.parse;
@@ -18,7 +18,7 @@ export default function mount(host) {
       ["journal", "Journal"],
     ];
     var ui = {
-      view: "today",
+      view: "",
       day: null,
       week: null,
       weekMode: S.get().profile.weekView,
@@ -554,8 +554,8 @@ export default function mount(host) {
       )
         a.blur();
     }
-    window.addEventListener("pagehide", putAway);
-    document.addEventListener("visibilitychange", function () {
+    host.listen(window, "pagehide", putAway);
+    host.listen(document, "visibilitychange", function () {
       if (document.hidden) liveSave();
     });
 
@@ -707,8 +707,18 @@ export default function mount(host) {
             it.skip = [];
             it.doneOn = {};
           } else if (r.end && r.date && r.end > r.date) it.end = r.end;
+          // Plain quick entries share the same UUID and mutation queue as Add task.
+          // Calendar series and multi-day spans need their occurrence metadata.
+          if (
+            !it.repeat &&
+            !it.end &&
+            !it.part &&
+            it.title.trim().length <= 250 &&
+            (it.date || it.time == null)
+          )
+            it.id = host.allocate();
           s.items.push(it);
-          r._id = id;
+          r._id = it.id;
         }
       },
       /* move one thing (or one day of a repeating thing) to another day, or to Later with null */
@@ -1094,7 +1104,7 @@ export default function mount(host) {
     function toastHome() {
       var t = $("toast"),
         d = $("sheet"),
-        home = d.open ? d : document.body;
+        home = d.open ? d : host.root;
       if (t.parentNode !== home) home.appendChild(t);
     }
     function hideToast() {
@@ -1331,8 +1341,24 @@ export default function mount(host) {
       return (r.dom || p.d) === p.d ? "mdom" : "keep";
     }
     function editItem(id, occDate, opts) {
-      var it = findItem(id);
+      const creating = !!opts?.create;
+      var it = creating
+        ? {
+            id,
+            title: "",
+            date: occDate,
+            time: null,
+            dur: null,
+            done: false,
+            cal: 1,
+          }
+        : findItem(id);
       if (!it) return;
+      if (host.isTask(id) && !opts?.words && !it.done) {
+        closeSheet();
+        host.editTask(id);
+        return;
+      }
       const fieldsSnapshot = () =>
         JSON.stringify(findItem(id), (k, v) =>
           k === "checks" ? v.map((c) => c.text) : v,
@@ -1349,7 +1375,7 @@ export default function mount(host) {
         else closeSheet();
       };
       sheetRefresh = null;
-      openSheet("Edit", function (box) {
+      openSheet(creating ? "New event" : "Edit", function (box) {
         var title = h("input.field.big", {
           type: "text",
           value: it.title,
@@ -1638,6 +1664,7 @@ export default function mount(host) {
               : {
                   id: id,
                   on: occDate || null,
+                  create: creating,
                   title: title.value,
                   day: dateI.value,
                   end: endI.value,
@@ -1777,7 +1804,12 @@ export default function mount(host) {
             return;
           }
           if (scope === "one") f.repeat = null;
-          var undo = act.save(id, date, f, scope);
+          var undo = creating
+            ? change((s) => {
+                s.items.push(it);
+                mut.save(s, id, date, f, scope);
+              })
+            : act.save(id, date, f, scope);
           done();
           if (undo) toast("Saved", undo);
         }
@@ -1815,20 +1847,22 @@ export default function mount(host) {
         }
         function normal() {
           bar.replaceChildren(
-            host.isTask(id)
-              ? h("span.help", { text: "Tracker task" })
-              : h(
-                  "button.btn.ghost.danger",
-                  {
-                    type: "button",
-                    onclick: function () {
-                      if (wasRepeat) ask("Delete", del);
-                      else del("all");
+            creating
+              ? null
+              : host.isTask(id)
+                ? h("span.help", { text: "Task" })
+                : h(
+                    "button.btn.ghost.danger",
+                    {
+                      type: "button",
+                      onclick: function () {
+                        if (wasRepeat) ask("Delete", del);
+                        else del("all");
+                      },
                     },
-                  },
-                  icon("trash"),
-                  "Delete",
-                ),
+                    icon("trash"),
+                    "Delete",
+                  ),
             h("span.grow"),
             h("button.btn.ghost", {
               type: "button",
@@ -1896,23 +1930,6 @@ export default function mount(host) {
             note,
             links,
             h("div.esteps-box", null, stepList, stepIn),
-            !host.isTask(id)
-              ? h("button.btn.small", {
-                  type: "button",
-                  text: "Copy to Tracker",
-                  onclick: function () {
-                    const f = read();
-                    try {
-                      host.copy({ ...f, title: f.title || it.title });
-                      done();
-                    } catch (e) {
-                      err.textContent = e.message;
-                    }
-                  },
-                })
-              : h("p.help", {
-                  text: "Edits sync to Tracker. Deadlines and recurrence stay unchanged.",
-                }),
             err,
             bar,
           ),
@@ -2094,6 +2111,7 @@ export default function mount(host) {
         };
       },
       start: function (minutes, itemId) {
+        if (host.running()) return toast("Pause the task timer first.");
         minutes = Math.max(1, Math.min(600, Math.round(minutes) || 25));
         var it = itemId ? findItem(itemId) : null;
         armSound();
@@ -2116,6 +2134,7 @@ export default function mount(host) {
         });
       },
       resume: function () {
+        if (host.running()) return toast("Pause the task timer first.");
         armSound();
         S.change(function (s) {
           var a = s.focus.active;
@@ -2198,23 +2217,23 @@ export default function mount(host) {
         notify("Focus time is up", got.mins + " minutes saved");
       },
       run: function () {
-        clearInterval(focusTimer);
+        host.stop(focusTimer);
         focusTimer = 0;
         var st = focus.state();
         if (!st) {
-          document.title = "2027 planner";
+          document.title = "Tracker";
           return;
         }
-        focusTimer = setInterval(focus.beat, 500);
+        focusTimer = host.interval(focus.beat, 500);
         focus.beat();
       },
       beat: function () {
         focus.check();
         var st = focus.state();
         if (!st) {
-          clearInterval(focusTimer);
+          host.stop(focusTimer);
           focusTimer = 0;
-          document.title = "2027 planner";
+          document.title = "Tracker";
           return;
         }
         document.title =
@@ -2270,7 +2289,7 @@ export default function mount(host) {
       } catch {}
     }
 
-    /* ---- reminders: only while the planner is open ---- */
+    /* Event reminders run while the workspace is open. */
     function notify(title, body, tag) {
       if (
         !profile().reminders ||
@@ -2323,7 +2342,7 @@ export default function mount(host) {
     function download(name, text, type) {
       var url = URL.createObjectURL(new Blob([text], { type: type })),
         a = h("a", { href: url, download: name });
-      document.body.appendChild(a);
+      host.root.appendChild(a);
       a.click();
       a.remove();
       setTimeout(function () {
@@ -2353,7 +2372,7 @@ export default function mount(host) {
           r.readAsText(f);
         },
       });
-      document.body.appendChild(input);
+      host.root.appendChild(input);
       input.click();
     }
 
@@ -2383,53 +2402,33 @@ export default function mount(host) {
             } catch {}
         }
       }
-      WP.glass.refresh();
     }
     function redraw() {
       render();
       if (sheetRefresh && $("sheet").open) sheetRefresh();
       WP.app.popRedraw();
     }
-    function enter() {
-      if (WP.glass.calm.matches) return;
-      var els = viewEl.querySelectorAll(".glass, .fadein"),
-        i;
-      for (i = 0; i < els.length && i < 14; i++)
-        els[i].animate(
-          [
-            { opacity: 0, transform: "translateY(7px)" },
-            { opacity: 1, transform: "none" },
-          ],
-          {
-            duration: 220,
-            delay: Math.min(i, 5) * 22,
-            easing: "cubic-bezier(.23,1,.32,1)",
-            fill: "backwards",
-          },
-        );
-    }
     function go(view, opts) {
       if (!views[view]) return;
       var same = ui.view === view;
+      if (!same) {
+        liveSave();
+        WP.app.flushJournal();
+        if (ui.view === "today") views.today.stopVoice();
+        if ($("sheet").open) closeSheet();
+      }
+      if (!opts?.route) host.navigate(view);
       WP.app.commitEdit();
       WP.app.closePop();
       ui.view = view;
-      document.body.setAttribute("data-view", view);
-      Array.prototype.forEach.call(
-        $("rail").querySelectorAll("button[data-view]"),
-        function (b) {
-          if (b.getAttribute("data-view") === view)
-            b.setAttribute("aria-current", "page");
-          else b.removeAttribute("aria-current");
-        },
-      );
+      host.root.setAttribute("data-view", view);
       if (!same) {
         viewEl.replaceChildren();
         viewEl.className = "view view-" + view;
         $("main").scrollTop = 0;
       }
       render();
-      if (!same && !(opts && opts.quiet)) enter();
+
       focus.beat();
     }
     function jumpToAsk() {
@@ -2441,51 +2440,8 @@ export default function mount(host) {
         say.select();
       }
     }
-    function buildRail() {
-      var rail = $("rail");
-      rail.replaceChildren(
-        h(
-          "div.rail-main",
-          null,
-          MENUS.map(function (m, i) {
-            return h(
-              "button",
-              {
-                type: "button",
-                "data-view": m[0],
-                title: m[1] + " (" + (i + 1) + ")",
-                onclick: function () {
-                  go(m[0]);
-                },
-              },
-              icon(m[0]),
-              h("span", { text: m[1] }),
-            );
-          }),
-        ),
-        h(
-          "button.rail-settings",
-          {
-            type: "button",
-            "data-view": "settings",
-            title: "Settings",
-            onclick: function () {
-              go("settings");
-            },
-          },
-          icon("settings"),
-          h("span", { text: "Settings" }),
-        ),
-      );
-    }
     function fit() {
-      var w = window.innerWidth,
-        hh = window.innerHeight,
-        phone = w <= 760;
-      document.documentElement.style.fontSize =
-        (phone ? 15 : Math.max(11.5, Math.min(w / 96, hh / 53, 20))) + "px";
-      document.documentElement.classList.toggle("phone", phone);
-      WP.glass.refresh();
+      host.root.classList.toggle("phone", window.innerWidth <= 760);
     }
     function showNotice() {
       var st = S.status,
@@ -2523,6 +2479,7 @@ export default function mount(host) {
       else if (e.key === "Escape") typedAt = 0;
     }
     function keys(e) {
+      if (document.querySelector("dialog[open]:not(#sheet)")) return;
       var t = e.target,
         typing = isBox(t);
       if (
@@ -2531,7 +2488,7 @@ export default function mount(host) {
         (e.key === "k" || e.key === "K")
       ) {
         e.preventDefault();
-        if (!$("app").hidden) jumpToAsk();
+        jumpToAsk();
         return;
       }
       /* the same as pressing the Undo that is showing */
@@ -2568,7 +2525,6 @@ export default function mount(host) {
         e.altKey ||
         e.isComposing ||
         $("sheet").open ||
-        $("app").hidden ||
         Date.now() - typedAt < 1200
       )
         return;
@@ -2587,26 +2543,29 @@ export default function mount(host) {
 
     function start() {
       viewEl = $("view");
-      WP.glass.photo();
-      buildRail();
+      host.cleanup(() => {
+        clearTimeout(toastTimer);
+        audio?.close();
+      });
+
       fit();
-      window.addEventListener("resize", function () {
+      host.listen(window, "resize", function () {
         fit();
         var v = views[ui.view];
         if (v && v.resize) v.resize();
       });
       if (document.fonts && document.fonts.ready)
         document.fonts.ready.then(function () {
-          WP.glass.refresh();
           var v = views[ui.view];
           if (v && v.resize) v.resize();
         });
-      document.addEventListener("keydown", noteTyping, true);
-      document.addEventListener("input", noteTyping, true);
-      document.addEventListener("keydown", keys);
+      host.listen(document, "keydown", noteTyping, true);
+      host.listen(document, "input", noteTyping, true);
+      host.listen(document, "keydown", keys);
       var outside = false;
       /* on the window, so it looks before the same press closes an open picker: that press must not also close the window behind it */
-      window.addEventListener(
+      host.listen(
+        window,
         "pointerdown",
         function (e) {
           outside =
@@ -2616,7 +2575,8 @@ export default function mount(host) {
       );
       /* pressing an empty part of a panel starts typing in it */
       var wasTyping = false;
-      document.addEventListener(
+      host.listen(
+        document,
         "pointerdown",
         function (e) {
           var a = document.activeElement;
@@ -2627,7 +2587,7 @@ export default function mount(host) {
         },
         true,
       );
-      document.addEventListener("click", function (e) {
+      host.listen(document, "click", function (e) {
         var p = e.target.closest && e.target.closest("[data-type]"),
           i,
           sel = window.getSelection();
@@ -2646,48 +2606,45 @@ export default function mount(host) {
         i = p.querySelector(p.getAttribute("data-type"));
         if (i) i.focus();
       });
-      $("sheet").addEventListener("click", function (e) {
+      host.listen($("sheet"), "click", function (e) {
         if (e.target === $("sheet") && outside) leaveSheet();
       });
-      $("sheet").addEventListener("keydown", function (e) {
+      host.listen($("sheet"), "keydown", function (e) {
         if (e.key !== "Escape") return;
         e.preventDefault();
         if (!WP.app.closePop(true)) leaveSheet();
       });
-      $("sheet").addEventListener("cancel", function (e) {
+      host.listen($("sheet"), "cancel", function (e) {
         e.preventDefault();
         if (!WP.app.closePop(true)) leaveSheet();
       });
-      $("sheet").addEventListener("close", function () {
+      host.listen($("sheet"), "close", function () {
         sheetRefresh = sheetGuard = null;
         toastHome();
       });
       S.on(function (why) {
         showNotice();
         if (why === "status") return;
-        if (!$("welcome").hidden) return;
 
         redraw();
         if (!!S.get().focus.active !== !!focusTimer) focus.run();
       });
       lastDay = today();
-      setInterval(function () {
+      host.interval(function () {
         if (!newDay()) {
           var v = views[ui.view];
-          if (v && v.minute && !$("app").hidden) v.minute();
+          if (v && v.minute) v.minute();
         }
         checkReminders();
       }, 15000);
-      document.addEventListener("visibilitychange", function () {
+      host.listen(document, "visibilitychange", function () {
         if (!document.hidden) {
           focus.beat();
           newDay();
         }
       });
       showNotice();
-      var s = S.get();
-      if (!s.profile.setup) WP.welcome();
-      else begin();
+      begin();
     }
     /* midnight passed: each screen may first say what it wants to hold on to (the journal keeps the entry being written) */
     function newDay() {
@@ -2698,19 +2655,16 @@ export default function mount(host) {
       Object.keys(views).forEach(function (k) {
         if (views[k].dayChange) views[k].dayChange(was, t);
       });
-      if (!$("app").hidden) render();
+      render();
       return true;
     }
     function begin() {
-      $("welcome").hidden = true;
-      $("welcome").replaceChildren();
-      $("app").hidden = false;
-      go(ui.view);
+      go(host.initialView, { route: true });
       focus.run();
       fit();
       var open = kept("item");
-      if (open && findItem(open.id))
-        editItem(open.id, open.on, { words: open });
+      if (open && (open.create || findItem(open.id)))
+        editItem(open.id, open.on, { words: open, create: open.create });
       else keep("item", null);
     }
 
@@ -2764,6 +2718,7 @@ export default function mount(host) {
       tick: tick,
       itemRow: itemRow,
       editItem: editItem,
+      createEvent: (date) => editItem(S.uid(), date, { create: true }),
       openDay: openDay,
       openSheet: openSheet,
       closeSheet: closeSheet,

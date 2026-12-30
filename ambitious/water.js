@@ -1,4 +1,4 @@
-export default function mount() {
+export default function mount(host) {
   /* The water glass: a real tumbler drawn on a canvas, with a liquid surface that
    sways and settles when water is poured in. Still when nothing is moving. */
   (function () {
@@ -9,7 +9,7 @@ export default function mount() {
       var c = tones[name],
         v;
       if (!c) {
-        v = getComputedStyle(document.documentElement)
+        v = getComputedStyle(host.root)
           .getPropertyValue("--" + name)
           .trim()
           .replace("#", "");
@@ -21,7 +21,7 @@ export default function mount() {
       }
       return "rgba(" + c + "," + a + ")";
     }
-    var WP = (window.WP = window.WP || {});
+    var WP = (host.WP = host.WP || {});
     var calm = window.matchMedia("(prefers-reduced-motion: reduce)");
     var N = 46,
       STEP = 1000 / 60,
@@ -325,9 +325,9 @@ export default function mount() {
         );
         x.lineTo(cx + g.a, ti);
         gr = x.createLinearGradient(cx - g.a, 0, cx + g.a, 0);
-        gr.addColorStop(0, "rgba(255,255,255,.7)");
-        gr.addColorStop(0.5, "rgba(255,255,255,.2)");
-        gr.addColorStop(1, "rgba(255,255,255,.46)");
+        gr.addColorStop(0, "rgba(74,145,176,.7)");
+        gr.addColorStop(0.5, "rgba(74,145,176,.2)");
+        gr.addColorStop(1, "rgba(74,145,176,.46)");
         x.strokeStyle = gr;
         x.lineWidth = 1.5;
         x.stroke();
@@ -353,7 +353,7 @@ export default function mount() {
           cx + wi,
           g.floor - r * 0.3,
         );
-        x.strokeStyle = "rgba(255,255,255,.34)";
+        x.strokeStyle = "rgba(74,145,176,.34)";
         x.lineWidth = 1;
         x.stroke();
         x.lineTo(cx + half(bo - r), bo - r);
@@ -372,8 +372,8 @@ export default function mount() {
         );
         x.closePath();
         gr = x.createLinearGradient(0, g.floor, 0, bo + g.ry);
-        gr.addColorStop(0, "rgba(255,255,255,.05)");
-        gr.addColorStop(1, "rgba(255,255,255,.2)");
+        gr.addColorStop(0, "rgba(74,145,176,.05)");
+        gr.addColorStop(1, "rgba(74,145,176,.2)");
         x.fillStyle = gr;
         x.fill();
         /* long reflections on the sides */
@@ -381,10 +381,10 @@ export default function mount() {
           var xa = cx + side * (half(y0) - inset),
             xb = cx + side * (half(y1) - inset);
           gr = x.createLinearGradient(0, y0, 0, y1);
-          gr.addColorStop(0, "rgba(255,255,255,0)");
-          gr.addColorStop(0.25, "rgba(255,255,255," + alpha + ")");
-          gr.addColorStop(0.8, "rgba(255,255,255," + alpha * 0.6 + ")");
-          gr.addColorStop(1, "rgba(255,255,255,0)");
+          gr.addColorStop(0, "rgba(74,145,176,0)");
+          gr.addColorStop(0.25, "rgba(74,145,176," + alpha + ")");
+          gr.addColorStop(0.8, "rgba(74,145,176," + alpha * 0.6 + ")");
+          gr.addColorStop(1, "rgba(74,145,176,0)");
           x.beginPath();
           x.moveTo(xa, y0);
           x.lineTo(xb, y1);
@@ -402,7 +402,7 @@ export default function mount() {
           x.beginPath();
           x.moveTo(tx, ty);
           x.lineTo(tx - W * (i === 4 ? 0.085 : 0.045), ty);
-          x.strokeStyle = "rgba(255,255,255," + (i === 4 ? 0.5 : 0.24) + ")";
+          x.strokeStyle = "rgba(74,145,176," + (i === 4 ? 0.5 : 0.24) + ")";
           x.lineWidth = 1;
           x.stroke();
         }
@@ -412,7 +412,7 @@ export default function mount() {
         x.strokeStyle =
           glow >= 0
             ? tone("ac", 0.62 + 0.3 * Math.sin(Math.PI * glow))
-            : "rgba(255,255,255,.62)";
+            : "rgba(74,145,176,.62)";
         x.lineWidth = 1.4;
         x.stroke();
       }
@@ -535,20 +535,24 @@ export default function mount() {
           raf = requestAnimationFrame(frame);
         }
       }
-      document.addEventListener("visibilitychange", function () {
+      host.listen(document, "visibilitychange", function () {
         if (document.hidden) {
           cancelAnimationFrame(raf);
           raf = 0;
         } else if (!settled()) kick();
         else if (measure()) draw();
       });
-      if (window.ResizeObserver)
-        new ResizeObserver(function () {
+      host.cleanup(() => cancelAnimationFrame(raf));
+      if (window.ResizeObserver) {
+        const ro = new ResizeObserver(function () {
           if (measure()) {
             if (raf) return;
             draw();
           }
-        }).observe(c);
+        });
+        ro.observe(c);
+        host.cleanup(() => ro.disconnect());
+      }
 
       return {
         el: c,

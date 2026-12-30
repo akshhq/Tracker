@@ -30,14 +30,17 @@ import {
   ArrowUpRight,
   Ellipsis,
   CircleCheck,
-  Sparkles,
+  Target,
+  Dumbbell,
+  BookOpen,
+  ListTodo,
   Inbox,
   CloudCheck,
   ArrowRight,
   X,
 } from "lucide-react";
 import "@fontsource-variable/dm-sans";
-import "./style.css";
+import "./workspace.css";
 import {
   blank,
   done,
@@ -73,7 +76,8 @@ import {
 } from "./store";
 import { Editor, Modal } from "./Editor";
 import { Preferences } from "./Preferences";
-import { Ambitious } from "./Ambitious";
+import { DailyTools } from "./DailyTools";
+import type { Agenda, Occurrence } from "../ambitious/main";
 
 const pages = {
   Today: Sun,
@@ -81,8 +85,11 @@ const pages = {
   Planner: CalendarRange,
   Calendar: CalendarDays,
   "Focus timer": Timer,
+  Goals: Target,
+  Habits: ListTodo,
+  Workout: Dumbbell,
+  Journal: BookOpen,
   Notifications: Bell,
-  "Ambitious Planner": Sparkles,
   "Projects & groups": PanelsTopLeft,
   Settings: Settings2,
 };
@@ -256,6 +263,8 @@ function Workspace({ state }: { state: State }) {
     [editor, edit] = useState<Task>(),
     [finishing, confirmFinish] = useState<Task>(),
     [review, showReview] = useState(false);
+  const [agenda, publishAgenda] = useState<Agenda>();
+  const [countdown, setCountdown] = useState(false);
   const [group, filter] = useState(""),
     [q, query] = useState(""),
     [sort, order] = useState("Deadline"),
@@ -301,6 +310,7 @@ function Workspace({ state }: { state: State }) {
   useEffect(() => {
     const handle = () => {
       route(page());
+      if (page() !== "Focus timer") setCountdown(false);
       open(false);
       move(0);
       if (page() !== "All tasks") filter("");
@@ -342,12 +352,21 @@ function Workspace({ state }: { state: State }) {
       <button
         className="primary"
         onClick={() => {
+          if (agenda?.countdown) {
+            setCountdown(true);
+            go("Focus timer");
+            return;
+          }
           select(t.id);
           change(t, {}, "start");
         }}
       >
         <Play fill="currentColor" />
-        {t.status === "paused" ? "Resume" : "Start focus"}
+        {agenda?.countdown
+          ? "View countdown"
+          : t.status === "paused"
+            ? "Resume"
+            : "Start focus"}
       </button>
     );
   const groupBadge = (t: Task) => (
@@ -509,6 +528,75 @@ function Workspace({ state }: { state: State }) {
     </div>
   );
   const college = collegeFor(s, d);
+  const eventRow = ({ item, date, done }: Occurrence) => (
+    <div className="entry" key={item.id}>
+      <div className={"task" + (done ? " finished" : "")}>
+        <button
+          className="complete c2"
+          aria-label={(done ? "Reopen " : "Complete ") + item.title}
+          onClick={() => agenda?.toggle(item.id, date)}
+        >
+          {done && <Check />}
+        </button>
+        <button
+          className="taskName"
+          onClick={() => agenda?.open(item.id, date)}
+        >
+          <strong>{item.title}</strong>
+          <span className="meta">
+            <span className="badge c2">
+              {item.repeat ? "Repeating" : item.cal ? "Event" : "Plan"}
+            </span>
+            {date && fmt(date)}{" "}
+            {item.time === null ? item.part : clock(item.time)}
+          </span>
+        </button>
+        {item.dur && (
+          <span className="length">
+            <Clock3 />
+            {duration(item.dur)}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+  const events = agenda?.day ?? [];
+  const eventById = new Map(events.map((o) => [o.item.id, o]));
+  const nextEvent =
+    !live &&
+    events.find(
+      ({ item, done }) =>
+        !done &&
+        (item.time === null
+          ? !next
+          : item.time + (item.dur ?? 1) > minuteAt(now) &&
+            (!next || item.time <= next.start)),
+    );
+  const series = (
+    p === "All tasks" &&
+    !group &&
+    (!status || status === "pending" || status === "completed")
+      ? (agenda?.items ?? [])
+      : []
+  )
+    .map(
+      (item) =>
+        eventById.get(item.id) ?? {
+          item,
+          date: item.date,
+          done: item.repeat
+            ? !!(item.date && item.doneOn?.[item.date])
+            : item.done,
+        },
+    )
+    .filter(
+      ({ item, done }) =>
+        done === (status === "completed") &&
+        [item.title, item.note, ...(item.checks ?? []).map((c) => c.text)]
+          .join(" ")
+          .toLowerCase()
+          .includes(q.toLowerCase()),
+    );
   const timeline = (
     <>
       <div className="heading">
@@ -553,8 +641,22 @@ function Workspace({ state }: { state: State }) {
           </p>
         </>
       )}
-      {slots.map((x, i) => row(x.task, x, i))}
-      {!slots.length && empty}
+      {p === "Today" && !!agenda?.earlier.length && (
+        <details>
+          <summary>From earlier · {agenda.earlier.length}</summary>
+          {agenda.earlier.map(eventRow)}
+          <button className="outline" onClick={agenda.carry}>
+            Move to today
+          </button>
+        </details>
+      )}
+      {[
+        ...slots.map((x, i) => ({ at: x.start, node: row(x.task, x, i) })),
+        ...events.map((o) => ({ at: o.item.time ?? 1440, node: eventRow(o) })),
+      ]
+        .sort((a, b) => a.at - b.at)
+        .map(({ node }) => node)}
+      {!slots.length && !events.length && empty}
       {warnings.map((w, i) => (
         <p key={i} className="warning">
           {w}
@@ -600,11 +702,7 @@ function Workspace({ state }: { state: State }) {
               : b.created - a.created,
     );
   return (
-    <Ambitious
-      state={state}
-      active={p === "Ambitious Planner"}
-      back={() => go("Today")}
-    >
+    <div className="shell">
       {drawer && (
         <button
           className="shade"
@@ -614,7 +712,7 @@ function Workspace({ state }: { state: State }) {
       )}
       <aside className={drawer ? "visible" : ""}>
         <Brand />
-        <nav>{(Object.keys(pages) as Page[]).slice(0, 7).map(nav)}</nav>
+        <nav>{(Object.keys(pages) as Page[]).slice(0, -2).map(nav)}</nav>
         <div className="sideTitle">
           Groups
           <button
@@ -657,7 +755,22 @@ function Workspace({ state }: { state: State }) {
           </button>
           <div>
             <h1>{p}</h1>
-            <p>{fmt(d, true)}</p>
+            <p>
+              {p === "Today" && agenda?.name && (
+                <>
+                  Good{" "}
+                  {minuteAt(now) < 300
+                    ? "evening"
+                    : minuteAt(now) < 720
+                      ? "morning"
+                      : minuteAt(now) < 1080
+                        ? "afternoon"
+                        : "evening"}
+                  , {agenda.name} ·{" "}
+                </>
+              )}
+              {fmt(p === "Planner" ? d : dateAt(now), true)}
+            </p>
           </div>
           <div className="row tools">
             <button
@@ -712,18 +825,34 @@ function Workspace({ state }: { state: State }) {
               <div className="eyeline">
                 <span className="pulse" />
                 {live ? "In focus" : "Up next"}
-                {next && !live && (
+                {nextEvent && nextEvent.item.time !== null && (
+                  <span>{clock(nextEvent.item.time)}</span>
+                )}
+                {next && !live && !nextEvent && (
                   <span>
                     {clock(next.start)} – {clock(next.end)}
                   </span>
                 )}
               </div>
               <h2>
-                {featured?.title ??
-                  (slots.length ? "Review your day" : "Your day is clear")}
+                {nextEvent
+                  ? nextEvent.item.title
+                  : (featured?.title ??
+                    (slots.length ? "Review your day" : "Your day is clear"))}
               </h2>
-              {upcoming && <p className="upcoming">{upcoming.title}</p>}
-              {live || next ? (
+              {!nextEvent && upcoming && (
+                <p className="upcoming">{upcoming.title}</p>
+              )}
+              {nextEvent ? (
+                <button
+                  className="primary"
+                  onClick={() =>
+                    agenda?.open(nextEvent.item.id, nextEvent.date)
+                  }
+                >
+                  View event <ChevronRight />
+                </button>
+              ) : live || next ? (
                 <div className="row">
                   {timerButton((live ?? next?.task)!)}
                   {live ? (
@@ -746,6 +875,35 @@ function Workspace({ state }: { state: State }) {
                 </button>
               )}
             </section>
+          </>
+        )}
+        {p === "Focus timer" && (
+          <div className="timerModes">
+            <button
+              aria-pressed={!countdown}
+              onClick={() => setCountdown(false)}
+            >
+              Task stopwatch{live ? " · Running" : ""}
+            </button>
+            <button aria-pressed={countdown} onClick={() => setCountdown(true)}>
+              Countdown{agenda?.countdown ? " · Active" : ""}
+            </button>
+          </div>
+        )}
+        <DailyTools
+          page={p}
+          day={p === "Planner" ? d : dateAt(now)}
+          state={state}
+          countdown={countdown}
+          publish={publishAgenda}
+          editTask={edit}
+          navigate={(dest) => {
+            if (dest === "Focus timer") setCountdown(true);
+            go(dest);
+          }}
+        />
+        {p === "Today" && (
+          <>
             <div className="columns">
               <section>{timeline}</section>
               <div className="rail">
@@ -876,7 +1034,9 @@ function Workspace({ state }: { state: State }) {
               </p>
             )}
             {results.map((t) => row(t))}
+            {series.map(eventRow)}
             {!results.length &&
+              !series.length &&
               (status === "completed" ? (
                 <p>No matching tasks awaiting archive.</p>
               ) : (
@@ -885,36 +1045,16 @@ function Workspace({ state }: { state: State }) {
           </>
         )}
         {p === "Calendar" && (
-          <>
-            {shiftDay}
-            <div className="week">
-              {Array.from({ length: 7 }, (_, i) => {
-                const date = shift(d, i);
-                return (
-                  <button key={i} onClick={() => move(offset + i)}>
-                    <small>
-                      {
-                        ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][
-                          weekday(date)
-                        ]
-                      }
-                    </small>
-                    {date.slice(-2)}
-                    <b>
-                      {due.filter((t) => t.due!.startsWith(date)).length || "–"}
-                    </b>
-                  </button>
-                );
-              })}
-            </div>
-            <h2>Deadlines {offset ? "from " + fmt(d) : "& overdue"}</h2>
+          <details className="deadlineList">
+            <summary>Deadlines & overdue · {due.length}</summary>
             {due
               .filter((t) => !offset || t.due!.slice(0, 10) >= d)
               .map((t) => row(t))}
             {!due.length && empty}
-          </>
+          </details>
         )}
         {p === "Focus timer" &&
+          !countdown &&
           (target ? (
             <section className="timer">
               <select
@@ -1037,13 +1177,16 @@ function Workspace({ state }: { state: State }) {
         )}
         <div className="sync">
           <CloudCheck />
+          <span id="syncState" hidden={!!current?.queue.length && !offline} />
           {offline
-            ? "Offline"
+            ? agenda
+              ? ""
+              : "Offline"
             : current?.queue.length
               ? "Pending sync"
               : dev
                 ? "Local workspace"
-                : "Up to date"}
+                : ""}
         </div>
       </main>
       {editor && (
@@ -1092,7 +1235,7 @@ function Workspace({ state }: { state: State }) {
           </button>
         </Modal>
       )}
-    </Ambitious>
+    </div>
   );
 }
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
@@ -1101,7 +1244,7 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
       e.source === navigator.serviceWorker.controller &&
       (e.data === "open-reminders" || e.data === "open-planner")
     ) {
-      go(e.data === "open-planner" ? "Ambitious Planner" : "Notifications");
+      go(e.data === "open-planner" ? "Today" : "Notifications");
       sync();
     }
   });

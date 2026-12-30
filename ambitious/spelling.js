@@ -1,10 +1,10 @@
-export default function mount() {
+export default function mount(host) {
   /* Reads past typing slips before a sentence is understood: "firday", "tommorow", "630pm", "hlaf past 6".
    Two rules keep it honest: things that only look like a day or time (Route 66, 7-Eleven, Friday's) are set
    aside untouched, and any mended word that is not used as a day or time goes back the way it was typed. */
   (function (root, factory) {
     (root.WP = root.WP || {}).mend = factory();
-  })(window, function () {
+  })(host, function () {
     "use strict";
     var HOLD = 0xe000;
     function set(words) {

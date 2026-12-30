@@ -10,6 +10,7 @@ test("desktop and mobile Today views", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 960 });
   await page.goto("/");
   await expect(page.getByText("Local workspace")).toBeVisible();
+  await expect(page.getByLabel("Type your day in one sentence")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: "output/playwright/today.png" });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -90,6 +91,7 @@ test("mobile navigation, denied push, responsive layout and accessibility", asyn
   await expect(
     page.getByRole("heading", { name: "Today", exact: true }),
   ).toBeVisible();
+  await expect(page.getByLabel("Type your day in one sentence")).toBeVisible();
   const issues = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();
@@ -99,6 +101,10 @@ test("mobile navigation, denied push, responsive layout and accessibility", asyn
   for (const name of [
     "Planner",
     "Calendar",
+    "Goals",
+    "Habits",
+    "Journal",
+    "Workout",
     "Notifications",
     "Projects & groups",
     "Settings",
@@ -108,6 +114,9 @@ test("mobile navigation, denied push, responsive layout and accessibility", asyn
     await expect(
       page.getByRole("heading", { name, exact: true }),
     ).toBeVisible();
+    await page.screenshot({
+      path: "output/playwright/mobile-" + name + ".png",
+    });
     expect(
       await page.evaluate(() => document.body.scrollWidth <= innerWidth),
     ).toBeTruthy();

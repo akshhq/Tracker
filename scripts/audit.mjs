@@ -5,9 +5,9 @@ const files = readdirSync("dist", { recursive: true }).map((s) =>
 for (const f of files) {
   const path = "dist/" + f;
   if (lstatSync(path).isSymbolicLink()) throw Error("Link in output");
-  if (f === "assets" || f === "ambitious") continue;
+  if (f === "assets") continue;
   if (
-    !/^(index\.html|planner-credits\.txt|ambitious\/index\.html|manifest\.webmanifest|hills\.svg|sw\.js|icon-(192|512)\.png|assets\/[\w.-]+\.(js|css|woff2|svg|webp|jpg))$/.test(
+    !/^(index\.html|planner-credits\.txt|manifest\.webmanifest|hills\.svg|sw\.js|icon-(192|512)\.png|assets\/[\w.-]+\.(js|css|woff2|svg|webp|jpg))$/.test(
       f,
     )
   )

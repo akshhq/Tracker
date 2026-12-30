@@ -1,9 +1,9 @@
-export default function mount() {
+export default function mount(host) {
   /* Putting things in and fixing them right where they are shown: the quick day and time pickers,
    click to edit, and the one reader behind every box you can type a plan into. */
   (function () {
     "use strict";
-    var WP = window.WP,
+    var WP = host.WP,
       A = WP.app,
       h = A.h,
       icon = A.icon,
@@ -14,7 +14,8 @@ export default function mount() {
       T = WP.train,
       $ = A.$;
     var byTouch = false;
-    document.addEventListener(
+    host.listen(
+      document,
       "pointerdown",
       function (e) {
         byTouch = e.pointerType === "touch";
@@ -58,7 +59,8 @@ export default function mount() {
     }
     /* a tap that only puts a picker away does not also press whatever is under it */
     var swallow = 0;
-    document.addEventListener(
+    host.listen(
+      document,
       "click",
       function (e) {
         var s = swallow;
@@ -122,7 +124,7 @@ export default function mount() {
           }
         },
       });
-      (d.open ? d : document.body).appendChild(el);
+      (d.open ? d : host.root).appendChild(el);
       pop = {
         el: el,
         anchor: anchor,
@@ -133,9 +135,9 @@ export default function mount() {
             if (a) a.focus({ preventScroll: true });
           },
       };
-      document.addEventListener("pointerdown", outside, true);
-      window.addEventListener("resize", place);
-      document.addEventListener("scroll", place, true);
+      host.listen(document, "pointerdown", outside, true);
+      host.listen(window, "resize", place);
+      host.listen(document, "scroll", place, true);
       return el;
     }
     /* a small window with anything in it. build() gives what is inside and runs again whenever the planner is redrawn. */
@@ -592,7 +594,7 @@ export default function mount() {
         box,
       );
     }
-    window.addEventListener("pagehide", function () {
+    host.listen(window, "pagehide", function () {
       commit("leave");
     });
 
