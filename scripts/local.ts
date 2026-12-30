@@ -23,6 +23,9 @@ const { DB, sql } = database(
     : join(homedir(), ".tracker-synthetic.sqlite"),
 );
 const env = { DB } as Env;
+sql
+  .prepare("INSERT OR IGNORE INTO topic_goals(id,name,label) VALUES(?,?,?)")
+  .run(crypto.randomUUID(), "Workshop preparation", "Workshop");
 if (!sql.prepare("SELECT * FROM settings").get()) {
   const groups = ["Study", "Design", "Coursework", "Personal", "Side projects"];
   const s = {

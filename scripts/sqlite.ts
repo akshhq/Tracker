@@ -6,7 +6,9 @@ export function database(path = ":memory:") {
   sql.exec(
     "PRAGMA foreign_keys=ON;" +
       readFileSync("migrations/0001.sql", "utf8") +
-      readFileSync("migrations/0002.sql", "utf8"),
+      readFileSync("migrations/0002.sql", "utf8").trim() +
+      "\n" +
+      readFileSync("migrations/0003.sql", "utf8"),
   );
   function prepare(text: string) {
     const stmt = sql.prepare(text);

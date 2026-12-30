@@ -41,6 +41,7 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/dm-sans";
 import "./workspace.css";
+import { goalProgress } from "../core/topicGoals";
 import {
   blank,
   done,
@@ -276,6 +277,10 @@ function Workspace({ state }: { state: State }) {
   const { tasks, settings: s, notices } = state;
   const today = planningDay(now, s),
     d = shift(today, offset);
+  const goals = useMemo(
+    () => (state.topicGoals ?? []).map((goal) => goalProgress(goal, tasks)),
+    [tasks, state.topicGoals],
+  );
   const active = tasks.filter((t) => !done(t)),
     completed = tasks
       .filter((t) => t.status === "completed")
@@ -890,6 +895,84 @@ function Workspace({ state }: { state: State }) {
             </button>
           </div>
         )}
+        {p === "Goals" &&
+          goals.map(
+            ({
+              goal,
+              linked,
+              topics,
+              checked,
+              standalone,
+              singles,
+              complete,
+              total,
+              percent,
+            }) => {
+              const projects = new Map<string, Task[]>();
+              for (const task of [...linked].sort(
+                (a, b) =>
+                  a.rank - b.rank ||
+                  a.title.localeCompare(b.title, undefined, { numeric: true }),
+              )) {
+                const group = task.project || task.group;
+                if (!projects.has(group)) projects.set(group, []);
+                projects.get(group)!.push(task);
+              }
+              return (
+                <section
+                  className="topicGoal"
+                  aria-label={goal.name}
+                  key={goal.id}
+                >
+                  <div className="heading">
+                    <div>
+                      <div className="eyeline">
+                        <Target />
+                        Linked goal
+                      </div>
+                      <h2>{goal.name}</h2>
+                    </div>
+                    <strong aria-live="polite">{percent}%</strong>
+                  </div>
+                  <progress
+                    aria-label={goal.name + " progress"}
+                    value={complete}
+                    max={total || 1}
+                    aria-valuetext={complete + " of " + total + " complete"}
+                  />
+                  <div className="goalCounts">
+                    <b>
+                      {complete} of {total} complete
+                    </b>
+                    <span>
+                      {checked} of {topics} topics
+                    </span>
+                    {singles > 0 && (
+                      <span>
+                        {standalone} of {singles} standalone tasks
+                      </span>
+                    )}
+                  </div>
+                  <details>
+                    <summary>Review linked tasks ({linked.length})</summary>
+                    <p>
+                      Each checked topic counts once. Tasks without topics count
+                      when completed. Add the label <b>{goal.label}</b> to
+                      include new tasks.
+                    </p>
+                    {Array.from(projects, ([project, entries]) => (
+                      <details className="topicProject" key={project}>
+                        <summary>
+                          {project} · {entries.length}
+                        </summary>
+                        {entries.map((t) => row(t))}
+                      </details>
+                    ))}
+                  </details>
+                </section>
+              );
+            },
+          )}
         <DailyTools
           page={p}
           day={p === "Planner" ? d : dateAt(now)}
@@ -949,6 +1032,22 @@ function Workspace({ state }: { state: State }) {
                     Daily review
                   </button>
                 </section>
+                {goals.map(({ goal, percent, complete, total }) => (
+                  <button
+                    key={goal.id}
+                    className="goalLink"
+                    onClick={() => go("Goals")}
+                  >
+                    <Target />
+                    <span>
+                      {goal.name}
+                      <small>
+                        {complete} of {total} complete
+                      </small>
+                    </span>
+                    <b>{percent}%</b>
+                  </button>
+                ))}
                 <section>
                   <div className="heading">
                     <h2>Deadlines</h2>

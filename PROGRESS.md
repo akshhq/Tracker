@@ -1,5 +1,11 @@
 # Progress · 30 December 2026
 
+## Linked preparation goals
+
+Added an owner-only label link, topic and standalone counters, a Goals checklist grouped by project and a Today shortcut. The UI uses current task state, including offline changes. The acknowledgement transaction moves counts into the goal only after the companion verifies the local archive. No task text or history was added to the goal table.
+
+Ran `npm ci`, `npx playwright install chromium`, Prettier, `npm run verify` and `npm run worker:check` on Windows with Node 24, telemetry disabled and the example configuration for the emulator. Passed 15 TypeScript, 10 Python and 8 Chromium tests plus Miniflare. Verified offline check and uncheck on mobile, responsive layout, reconnection, partial failure rollback, stale acknowledgement, replay and owner-only visibility. Checked the private backup and companion sync separately from development data.
+
 ## Unified workspace
 
 Replaced the secondary document, toolbar and onboarding with Tracker routes and one workspace. Today combines quick entry, routines and a timeline. Calendar uses the task editor and includes event creation, search, hours and month views. The daily planner, All tasks, countdown, stopwatch and personal settings reuse existing data. Plain one-off entries use task revisions and the archive workflow. Existing series and calendar records keep the private sync format. No changes to D1, the Worker or the companion are needed for this release.

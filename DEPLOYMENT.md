@@ -121,3 +121,9 @@ Browser completions wait at least one minute after reaching the Worker before th
 ## Rollback or remove
 
 Disable the watcher and Cron first, drain pending archives, take a verified backup and preserve any offline edits. Rebuild the prior reviewed revision for Pages via a reviewed revert on main and manual dispatch. Use Cloudflare version rollback for Worker code after checking schema compatibility. Use additive migrations and provider recovery for D1 if necessary. Never blindly downgrade the database. Rotate the sync token and digest together, remove devices to revoke push and clear auth rows to invalidate sessions. VAPID rotation requires resubscription. For retirement remove the scheduled task, sign out on all devices, clear site storage and unregister the scoped worker, disable Pages, revoke Google credentials, remove Worker routes and secrets, and delete D1 only after explicit confirmation of durable local recovery. Retain encrypted archives according to the owner's policy.
+
+## Task-linked goals
+
+Apply migration `0003.sql` before updating the Worker. Verify the account and binding and inspect pending migrations first. Provision the desired label in the private D1 database with bound parameters using `INSERT INTO topic_goals (id,name,label) VALUES (?,?,?) ON CONFLICT(label) DO NOTHING`. Supply a UUID, display name and exact task label (both trimmed, 1–100 characters). New goals start with zero archived totals. Existing active checklists count on the first owner state refresh. Never upload the local archive to seed progress.
+
+Deploy the Worker before publishing Pages. Confirm the owner sees the correct progress and that the companion receives no goal records. The regular task queue and companion acknowledgement contract stay unchanged. Keep migration 0003 and the updated Worker when rolling back Pages so future acknowledgements continue accumulating progress.

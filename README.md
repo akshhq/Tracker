@@ -27,6 +27,12 @@ Press **Ctrl+K** for quick entry, **1–7** for Today, Calendar, Goals, Habits, 
 
 Existing synced records load automatically. To import from a standalone file, download its JSON backup and load it in **Settings**. Review the replacement prompt first. This replaces personal records across devices and leaves the task register intact. [Asset credits and licenses](public/planner-credits.txt).
 
+### Linked goals
+
+**Today** shows your current percentage. In **Goals**, expand **Review linked tasks** and select a project to check topics directly. A matching label links a task to the goal. Each checklist item is one unit. Each task without a checklist counts as one unit when completed. Parent blocks, manual percentages and cancelled tasks add no credit. Repeated practice in different blocks counts separately. The denominator changes as you add, remove or relabel work.
+
+Unchecked items remain unearned if a block is archived. Review the checklist before marking a block complete. The private goal retains only totals for archived work. A reopened copy is new work. Personal goal backups do not alter these totals.
+
 ## Run locally
 
 From the project root with Node 24, npm and Python 3.12 or newer on PATH, use PowerShell.

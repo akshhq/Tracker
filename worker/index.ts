@@ -21,7 +21,10 @@ export async function route(
     throw new Problem("Forbidden", 403);
   if (path === "/planner") return planner(db, r.method, data);
   if (path === "/state" && r.method === "GET") {
-    const { tasks, settings, synced } = await snapshot(db);
+    const { tasks, settings, synced, topicGoals } = await snapshot(
+      db,
+      scope === "owner",
+    );
     if (scope === "sync")
       return {
         tasks,
@@ -39,6 +42,7 @@ export async function route(
       tasks,
       settings,
       synced,
+      topicGoals,
       notices: notices.results,
       vapid: e.VAPID_PUBLIC || "",
     };

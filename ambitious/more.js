@@ -788,7 +788,13 @@ export default function mount(host) {
                 ),
                 goals.length
                   ? h("ul.goals.scroll", null, goals.map(goalRow))
-                  : h("div.empty", null, h("p", { text: "No goals yet." })),
+                  : h(
+                      "div.empty",
+                      null,
+                      h("p", {
+                        text: "Add a personal goal to start tracking it here.",
+                      }),
+                    ),
               ),
               yearPanel(),
             ),

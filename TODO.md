@@ -2,6 +2,8 @@
 
 ## Release and device checks
 
+- [x] Link preparation goals to topic checklists, retain aggregate progress after archival and verify offline edits and retries.
+
 - [x] Merge routines and calendar tools into the Tracker workspace and verify private owner sync, offline conflict handling, calendar files, backup restore and the linked task bridge with synthetic data.
 - [ ] Check microphone permission and speech recognition on the owner's intended devices. Check timed event reminders with the tab in the background.
 

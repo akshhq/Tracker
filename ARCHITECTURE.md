@@ -53,6 +53,10 @@ The planner stores its offline copy and pending mutation under the Tracker proje
 
 Tasks are projected into Calendar, shortcuts and countdown selection at runtime. Simple quick additions enter the same mutation queue as Add task. Events populate the combined Today and Planner timelines and All tasks results. The projection is excluded from planner JSON. Only explicit edits to projected fields pass through the normal task queue. Planning times use IST. Planner-only repeats remain calendar occurrences rather than creating task rows for every future date.
 
+## Linked task goals
+
+Owner state reads tasks and linked-goal counters in one D1 batch. The UI derives progress from this snapshot and queued task edits. Each matching active or awaiting-archive block contributes its checked and total topics. A task without topics contributes one unit and earns it on completion. Cancelled tasks contribute nothing. On the companion's verified acknowledgement the same revision-guarded transaction increments counters, removes the task and inserts its tombstone. Replaying the acknowledgement cannot double-count. No archive row, task ID, name or per-topic detail is stored in goal counters. Labels are exact and unique per goal. Standalone personal goals remain in the separate private document.
+
 ## Authority, time and archive
 
 Before acknowledgement, an owner can send a revision-checked `reopen` action with empty changes for a completed task. The task keeps its ID, dates, checklist and closed sessions. Manual progress comes from the optional server-managed previousProgress value in the task JSON, defaulting to zero for legacy completions. The reopened occurrence is one-off because its successor already owns the series. A matching acknowledgement wins against a concurrent reopen only if it commits first.

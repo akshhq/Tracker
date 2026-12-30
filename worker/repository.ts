@@ -9,15 +9,24 @@ import {
   type Settings,
   type Edit,
 } from "../core/model";
+import { contribution, topicGoalSchema } from "../core/topicGoals";
 import { successor } from "../core/plan";
 import { defaults } from "./defaults";
 import { Problem } from "./auth";
 import { taskSchema } from "./schema";
-export async function snapshot(db: D1Database) {
-  const [meta, config, list] = await db.batch([
+export async function snapshot(db: D1Database, includeGoals = false) {
+  // One consistent read prevents counting a block both before and after its acknowledgement.
+  const [meta, config, list, goals] = await db.batch([
     db.prepare("SELECT * FROM system WHERE id=1"),
     db.prepare("SELECT body FROM settings"),
     db.prepare("SELECT body FROM tasks ORDER BY id"),
+    ...(includeGoals
+      ? [
+          db.prepare(
+            "SELECT id,name,label,rev,topics,checked,standalone FROM topic_goals ORDER BY name",
+          ),
+        ]
+      : []),
   ]);
   const { version, synced } = meta.results[0] as {
     version: number;
@@ -29,7 +38,10 @@ export async function snapshot(db: D1Database) {
   const tasks: Task[] = list.results.map((row) =>
     JSON.parse(String((row as { body: string }).body)),
   );
-  return { version, synced, settings, tasks };
+  const topicGoals = (goals?.results ?? []).map((g) =>
+    topicGoalSchema.parse(g),
+  );
+  return { version, synced, settings, tasks, topicGoals };
 }
 type Statement = ReturnType<D1Database["prepare"]>;
 // A stale writer trips the primary key constraint and rolls back the entire D1 batch.
@@ -193,6 +205,17 @@ export async function acknowledge(db: D1Database, id: string, rev: number) {
         updated: Date.now(),
       }),
     );
+  if (t.status === "completed" && t.labels.length) {
+    const { topics, checked, standalone } = contribution(t);
+    // The global revision guard and tombstone make the transfer atomic and retry-safe.
+    edits.push(
+      db
+        .prepare(
+          "UPDATE topic_goals SET topics=topics+?,checked=checked+?,standalone=standalone+?,rev=rev+1 WHERE label IN (SELECT value FROM json_each(?))",
+        )
+        .bind(topics, checked, standalone, JSON.stringify(t.labels)),
+    );
+  }
   await atomic(db, version, [
     ...edits,
     db.prepare("DELETE FROM tasks WHERE id=? AND rev=?").bind(id, rev),

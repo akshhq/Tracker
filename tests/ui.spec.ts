@@ -206,6 +206,7 @@ test("topics are visible, searchable and synced without closing the block", asyn
         title,
         group: "Study",
         rank: -5000,
+        labels: ["Workshop"],
         estimate: 145,
         subtasks: topics.map((title) => ({ title, done: false })),
       },
@@ -231,6 +232,36 @@ test("topics are visible, searchable and synced without closing the block", asyn
   await expect(
     page.getByRole("progressbar", { name: "Topics completed" }),
   ).toHaveAttribute("value", "2");
+  const nav = async (name: string) => {
+    await page.getByRole("button", { name: "Menu", exact: true }).click();
+    await page
+      .locator("nav")
+      .getByRole("button", { name, exact: true })
+      .click();
+  };
+  await nav("Goals");
+  const goal = page.getByRole("region", { name: "Workshop preparation" });
+  const bar = goal.getByRole("progressbar", {
+    name: "Workshop preparation progress",
+  });
+  await expect(bar).toHaveAttribute("value", "2");
+  await expect(bar).toHaveAttribute("max", "3");
+  await expect(goal).toContainText("66.7%");
+  await goal.getByText(/Review linked tasks/).click();
+  await goal.getByText("Study · 1", { exact: true }).click();
+  await check(1).click();
+  await expect(check(1)).not.toBeChecked();
+  await expect(bar).toHaveAttribute("value", "1");
+  await expect(goal).toContainText("33.3%");
+  await check(1).click();
+  await expect(check(1)).toBeChecked();
+  await expect(bar).toHaveAttribute("value", "2");
+  expect(
+    await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+  ).toBeTruthy();
+  await page.screenshot({ path: "output/playwright/topic-goal.png" });
+  await nav("All tasks");
+  await expect(check(1)).toBeChecked();
   await context.setOffline(false);
   await expect(page.getByText("Local workspace")).toBeVisible();
   await page.reload();

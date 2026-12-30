@@ -1,3 +1,4 @@
+import type { TopicGoal } from "./topicGoals";
 import type { z } from "zod";
 import type { taskSchema, preferences } from "../worker/schema";
 
@@ -13,6 +14,7 @@ export type Notice = {
   state: string;
 };
 export type State = {
+  topicGoals?: TopicGoal[]; // Absent in offline snapshots created before migration 0003.
   tasks: Task[];
   settings: Settings;
   notices: Notice[];

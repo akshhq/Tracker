@@ -78,7 +78,9 @@ try {
   for (const sql of (
     readFileSync("migrations/0001.sql", "utf8").trim() +
     "\n" +
-    readFileSync("migrations/0002.sql", "utf8")
+    readFileSync("migrations/0002.sql", "utf8").trim() +
+    "\n" +
+    readFileSync("migrations/0003.sql", "utf8")
   )
     .trim()
     .split(/;\r?\n/))
@@ -133,16 +135,26 @@ try {
     data: null,
   });
   assert.equal((await fetchLocal("/planner", owner, { data: {} })).status, 400);
+  await db
+    .prepare("INSERT INTO topic_goals(id,name,label) VALUES(?,?,?)")
+    .bind(crypto.randomUUID(), "Preparation", "Workshop")
+    .run();
   const id = crypto.randomUUID();
   const create = await fetchLocal("/task", owner, {
     id,
     rev: 0,
     mutation: crypto.randomUUID(),
-    changes: { title: "Local emulation" },
+    changes: {
+      title: "Local emulation",
+      labels: ["Workshop"],
+      subtasks: [{ title: "Practice", done: true }],
+    },
   });
   assert.equal(create.status, 200);
   const state = await fetchLocal("/state", sync);
-  assert.equal((await state.json()).tasks[0].title, "Local emulation");
+  const mirror = await state.json();
+  assert.equal(mirror.tasks[0].title, "Local emulation");
+  assert.equal("topicGoals" in mirror, false);
   const finish = await fetchLocal("/task", owner, {
     id,
     rev: 1,
@@ -174,6 +186,11 @@ try {
     200,
   );
   assert.equal((await fetchLocal("/ack", sync, { id, rev: 4 })).status, 200);
+  assert.equal((await fetchLocal("/ack", sync, { id, rev: 4 })).status, 200);
+  const afterAck = await (await fetchLocal("/state", owner)).json();
+  assert.equal(afterAck.topicGoals[0].checked, 1);
+  assert.equal(afterAck.topicGoals[0].topics, 1);
+  assert.equal(afterAck.topicGoals[0].rev, 1);
   assert.equal((await fetchLocal("/task", owner, undo)).status, 410);
   const subscribed = await fetchLocal("/subscribe", owner, {
     endpoint: "https://fcm.googleapis.com/fake",
